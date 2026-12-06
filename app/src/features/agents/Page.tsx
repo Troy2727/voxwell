@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
-import { Bot, Pencil, Plus } from 'lucide-react';
+import { Bot, Pencil, Plus, Search, Wrench } from 'lucide-react';
 import { api, listVoices, type Voice } from '@/api';
 import { EmptyState, ErrorAlert, message, Page as PageLayout, Section } from '@/components/page';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
+import AgentAvatar, { agentPhoto } from './AgentAvatar';
 import AgentEditor from './AgentEditor';
 import Conversation from './Conversation';
 import type { Agent, AgentStatus } from './types';
@@ -16,6 +17,7 @@ export default function Page() {
   const [loadError, setLoadError] = useState('');
   const [selected, setSelected] = useState<string | null>(null);
   const [editing, setEditing] = useState<'new' | string | null>(null);
+  const [query, setQuery] = useState('');
 
   useEffect(() => {
     Promise.all([api<AgentStatus>('/api/agents/status'), api<Agent[]>('/api/agents/agents')])
@@ -29,6 +31,12 @@ export default function Page() {
   }, []);
 
   const current = agents?.find((a) => a.id === selected) ?? null;
+  const needle = query.trim().toLowerCase();
+  const shown = (agents ?? []).filter((a) => !needle || a.name.toLowerCase().includes(needle));
+  // By place in the whole list (not the search results), so an agent keeps its face while you search.
+  const photoOf = (id: string) => agentPhoto((agents ?? []).findIndex((a) => a.id === id));
+  const voiceName = (id: string) => voices?.find((v) => v.id === id)?.name ?? 'Default voice';
+  const languageName = (code: string) => new Intl.DisplayNames(['en'], { type: 'language' }).of(code) ?? code;
   const saved = (agent: Agent) => {
     setAgents((list) => [...(list ?? []).filter((a) => a.id !== agent.id), agent].sort((a, b) => a.name.localeCompare(b.name)));
     setSelected(agent.id);
@@ -43,6 +51,7 @@ export default function Page() {
 
   return (
     <PageLayout
+      wide
       title="Voice agents"
       description="Talk with a local AI model that answers in a saved voice and can use a few safe tools."
       actions={
@@ -56,41 +65,98 @@ export default function Page() {
       {loadError && <ErrorAlert message={`Could not load the agents: ${loadError}`} />}
       {!loadError && (!status || !agents) && <Skeleton className="h-40 w-full" />}
       {status && agents && (
-        <>
+        agents.length === 0 && editing === null ? (
           <Section title="Agents">
-            {agents.length === 0 ? (
-              <EmptyState icon={Bot} title="No agents yet">
-                Create one: give it a name, instructions, a voice and the tools it may use.
-              </EmptyState>
-            ) : (
-              <div className="flex flex-wrap gap-2">
-                {agents.map((a) => (
-                  <div key={a.id} className={cn('flex items-center rounded-lg border', a.id === selected && 'border-primary bg-muted/50')}>
-                    <Button variant="ghost" size="sm" onClick={() => setSelected(a.id)} disabled={editing !== null}>
-                      <Bot /> {a.name}
-                    </Button>
-                    <Button variant="ghost" size="icon" className="size-8" aria-label={`Edit ${a.name}`} onClick={() => setEditing(a.id)} disabled={editing !== null}>
-                      <Pencil />
-                    </Button>
-                  </div>
-                ))}
-              </div>
-            )}
+            <EmptyState icon={Bot} title="No agents yet">
+              Create one: give it a name, instructions, a voice and the tools it may use.
+            </EmptyState>
           </Section>
-          {editing !== null ? (
-            <AgentEditor
-              key={editing}
-              agent={editing === 'new' ? null : (agents.find((a) => a.id === editing) ?? null)}
-              status={status}
-              voices={voices}
-              onSaved={saved}
-              onDeleted={deleted}
-              onCancel={() => setEditing(null)}
-            />
-          ) : (
-            current && <Conversation key={current.id} agent={current} />
-          )}
-        </>
+        ) : (
+          // Messenger layout: agents on the left, the conversation (or the editor) on the right.
+          <div className="bg-card/40 grid grid-cols-1 md:h-[calc(100dvh-12rem)] md:min-h-[520px] grid-rows-[auto_1fr] overflow-hidden rounded-2xl border shadow-xl shadow-black/20 md:grid-cols-[300px_1fr] md:grid-rows-1">
+            <nav aria-label="Agents" className="bg-sidebar flex min-h-0 flex-col border-b md:border-r md:border-b-0">
+              <div className="p-3">
+                <label className="bg-background/60 text-muted-foreground focus-within:ring-ring/50 flex h-9 items-center gap-2 rounded-xl border px-3 transition focus-within:ring-2">
+                  <Search className="size-4 shrink-0" aria-hidden />
+                  <span className="sr-only">Search agents</span>
+                  <input
+                    type="search"
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                    placeholder="Search…"
+                    className="text-foreground placeholder:text-muted-foreground min-w-0 flex-1 bg-transparent text-sm focus:outline-none"
+                  />
+                </label>
+              </div>
+              <ul className="flex max-h-44 min-h-0 flex-col gap-0.5 overflow-y-auto px-2 pb-3 md:max-h-none md:flex-1">
+                {shown.map((a) => {
+                  const on = a.id === selected && editing === null;
+                  return (
+                    <li key={a.id} className="group/row relative">
+                      <button
+                        type="button"
+                        aria-label={a.name}
+                        aria-current={on || undefined}
+                        onClick={() => setSelected(a.id)}
+                        disabled={editing !== null}
+                        className={cn(
+                          'relative flex w-full items-center gap-3 rounded-xl py-2.5 pr-10 pl-3 text-left transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none disabled:opacity-60',
+                          on ? 'from-cta-from/25 via-cta-via/10 ring-primary/25 bg-linear-90 to-transparent ring-1 ring-inset' : 'hover:bg-primary/10',
+                        )}
+                      >
+                        {/* The open agent gets a gold bar on its left edge. */}
+                        <span aria-hidden className={cn('bg-primary absolute inset-y-2 left-0 w-[3px] rounded-r-full transition-opacity', on ? 'opacity-100' : 'opacity-0')} />
+                        <AgentAvatar photo={photoOf(a.id)} className={on ?'ring-cta-to shadow-cta-from/40 shadow-lg' : 'group-hover/row:ring-primary/50'} />
+                        <span className="min-w-0 flex-1">
+                          <span className={cn('block truncate text-[15px] leading-5', on ? 'font-semibold' : 'font-medium')}>{a.name}</span>
+                          <span aria-hidden className="text-muted-foreground mt-0.5 flex items-center gap-1.5 text-xs">
+                            <span className="truncate">
+                              {voiceName(a.voice)} · {languageName(a.language)}
+                            </span>
+                            {a.tools.length > 0 && (
+                              <span className="flex shrink-0 items-center gap-0.5">
+                                <Wrench className="size-3" />
+                                {a.tools.length}
+                              </span>
+                            )}
+                          </span>
+                        </span>
+                      </button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="text-muted-foreground hover:text-primary absolute top-1/2 right-1.5 size-8 -translate-y-1/2 opacity-60 group-hover/row:opacity-100 focus-visible:opacity-100"
+                        aria-label={`Edit ${a.name}`}
+                        onClick={() => setEditing(a.id)}
+                        disabled={editing !== null}
+                      >
+                        <Pencil />
+                      </Button>
+                    </li>
+                  );
+                })}
+                {shown.length === 0 && <li className="text-muted-foreground px-3 py-2 text-sm">No agents match.</li>}
+              </ul>
+            </nav>
+            <div className="flex min-h-0 min-w-0 flex-col">
+              {editing !== null ? (
+                <div className="min-h-0 flex-1 overflow-y-auto p-4 md:p-6">
+                  <AgentEditor
+                    key={editing}
+                    agent={editing === 'new' ? null : (agents.find((a) => a.id === editing) ?? null)}
+                    status={status}
+                    voices={voices}
+                    onSaved={saved}
+                    onDeleted={deleted}
+                    onCancel={() => setEditing(null)}
+                  />
+                </div>
+              ) : (
+                current && <Conversation key={current.id} agent={current} voice={voiceName(current.voice)} photo={photoOf(current.id)} />
+              )}
+            </div>
+          </div>
+        )
       )}
     </PageLayout>
   );
