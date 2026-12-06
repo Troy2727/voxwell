@@ -1,13 +1,14 @@
 import type { ComponentType } from 'react';
 import {
   AudioLines, AudioWaveform, BookOpen, Bot, FileText, FolderOpen, Languages, Layers, LayoutGrid, Library,
-  type LucideIcon, MessagesSquare, Mic, Music, Plug, Shuffle, Speech, SpellCheck, Volume2, Wand2, Wrench,
+  type LucideIcon, MessageCircle, MessagesSquare, Mic, Music, Plug, Shuffle, Speech, SpellCheck, Volume2, Wand2, Wrench,
 } from 'lucide-react';
 import AgentsPage from './agents/Page';
 import AudioEffectsPage from './audio_effects/Page';
 import AudiobookPage from './audiobook/Page';
 import BatchPage from './batch/Page';
 import DictationPage from './dictation/Page';
+import DiscussPage from './discuss/Page';
 import DubbingPage from './dubbing/Page';
 import GalleryPage from './gallery/Page';
 import IntegrationsPage from './integrations/Page';
@@ -49,6 +50,7 @@ export const FEATURES: FeatureEntry[] = [
   { id: 'translation', title: 'Live translation', group: 'Dub & transcribe', icon: Speech, Page: TranslationPage },
   { id: 'tools', title: 'Tools', group: 'More', icon: Wrench, Page: ToolsPage },
   { id: 'agents', title: 'Voice agents', group: 'More', icon: Bot, Page: AgentsPage },
+  { id: 'discuss', title: 'Discuss', group: 'More', icon: MessageCircle, Page: DiscussPage },
   { id: 'integrations', title: 'Integrations', group: 'More', icon: Plug, Page: IntegrationsPage },
   { id: 'audio_effects', title: 'Audio effects', group: 'Create', icon: AudioWaveform, Page: AudioEffectsPage },
   { id: 'pronunciation', title: 'Pronunciation', group: 'Voices', icon: SpellCheck, Page: PronunciationPage },

@@ -386,6 +386,47 @@ def test_talk_between_two_agents_is_kept():
     assert client.get(url).json() == saved  # a refused save keeps the talk
 
 
+def test_discuss_thread_where_you_and_two_agents_talk(llm):
+    maya, lucia = make_agent(name="Maya", tools=[]), make_agent(name="Lucía", tools=[])
+    r = client.post("/api/agents/threads", json={"title": "Dinner in Madrid", "agents": [maya["id"], lucia["id"]]})
+    assert r.status_code == 200, r.text
+    thread = r.json()
+    url = f"/api/agents/threads/{thread['id']}"
+    assert thread["messages"] == []
+
+    mine = client.post(f"{url}/messages", json={"text": "  How do I ask for the bill?  "}).json()
+    assert (mine["author"], mine["text"]) == ("you", "How do I ask for the bill?")
+    # A model that writes the others' lines too: only Maya's own message is kept, without her name.
+    llm.replies = ["Maya: Ask Lucía, she lives there.\nLucía: La cuenta!\nYou: Thanks!", "Maya: La cuenta, por favor."]
+    assert client.post(f"{url}/reply", json={"agent": maya["id"]}).json()["message"]["text"] == "Ask Lucía, she lives there."
+    r = client.post(f"{url}/reply", json={"agent": lucia["id"], "speak": True}).json()
+    assert r["message"]["author"] == lucia["id"] and r["audio"]
+
+    # Lucía heard the whole thread with names in front, and was told who else is in it.
+    chat_ = llm.seen[-1]
+    assert {"role": "user", "content": "You: How do I ask for the bill?"} in chat_
+    assert chat_[-1]["content"].startswith('(A group chat about "Dinner in Madrid" with you and Maya. You are Lucía:')
+    assert chat_[-1]["content"].endswith("\nMaya: Ask Lucía, she lives there.")
+
+    saved = client.get(url).json()
+    assert [m["author"] for m in saved["messages"]] == ["you", maya["id"], lucia["id"]]
+    listed = client.get("/api/agents/threads").json()
+    assert [t["id"] for t in listed] == [thread["id"]]
+    assert listed[0]["last"]["text"] == "La cuenta, por favor." and "messages" not in listed[0]
+
+    # An agent not in the thread, an empty message, a thread with no agents and an unknown thread are refused.
+    leo = make_agent(name="Leo")
+    assert client.post(f"{url}/reply", json={"agent": leo["id"]}).status_code == 422
+    assert client.post(f"{url}/messages", json={"text": "   "}).status_code == 422
+    assert client.post("/api/agents/threads", json={"title": "Empty", "agents": []}).status_code == 422
+    assert client.post("/api/agents/threads", json={"title": "x", "agents": ["0123456789ab"]}).status_code == 422
+    assert client.get("/api/agents/threads/0123456789ab").status_code == 404
+    assert client.get("/api/agents/threads/..%2Fagents").status_code == 404
+
+    assert client.delete(url).status_code == 200
+    assert client.get("/api/agents/threads").json() == []
+
+
 def test_follow_languages_round_trip():
     agent = make_agent(follow_languages=["es"])
     assert client.get(f"/api/agents/agents/{agent['id']}").json()["follow_languages"] == ["es"]

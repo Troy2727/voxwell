@@ -230,6 +230,7 @@ function routes(): [string | RegExp, Reply][] {
       languages: ['en', 'es'],
     }],
     ['GET /api/agents/agents', () => agents],
+    ['GET /api/agents/threads', []],
     ['POST /api/agents/agents', (_url: URL, request: Request) => {
       agents = [{ id: 'ag-1', ...request.postDataJSON() }];
       return agents[0];

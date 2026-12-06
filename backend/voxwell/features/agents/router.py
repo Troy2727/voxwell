@@ -10,7 +10,7 @@ from fastapi import APIRouter, HTTPException, WebSocket
 from pydantic import BaseModel, Field
 
 from voxwell import live_audio
-from voxwell.features.agents import conversation, language, mood, store, talks, tools
+from voxwell.features.agents import conversation, language, mood, store, talks, threads, tools
 from voxwell.features.voice_cloning.engine import LANGUAGES
 
 log = logging.getLogger(__name__)
@@ -127,6 +127,78 @@ def save_talk(a: str, b: str, talk: Talk):
         raise HTTPException(404, "Unknown agent.")
     except ValueError as exc:
         raise HTTPException(422, str(exc))
+
+
+class NewThread(BaseModel):
+    title: str
+    agents: list[str]
+
+
+class ThreadMessage(BaseModel):
+    text: str
+
+
+class ThreadReply(BaseModel):
+    agent: str
+    speak: bool = False
+
+
+def _thread(thread_id: str) -> dict:
+    try:
+        return threads.get(thread_id)
+    except KeyError:
+        raise HTTPException(404, "Unknown thread.")
+
+
+@router.get("/threads")
+def list_threads():
+    """Discuss: every thread, the latest activity first, each with its newest message."""
+    return threads.list_threads()
+
+
+@router.post("/threads")
+def create_thread(new: NewThread):
+    try:
+        return threads.create(new.title, new.agents)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc))
+
+
+@router.get("/threads/{thread_id}")
+def get_thread(thread_id: str):
+    return _thread(thread_id)
+
+
+@router.delete("/threads/{thread_id}")
+def delete_thread(thread_id: str):
+    _thread(thread_id)
+    threads.delete(thread_id)
+    return {"deleted": thread_id}
+
+
+@router.post("/threads/{thread_id}/messages")
+def post_message(thread_id: str, body: ThreadMessage):
+    """Your message in the thread."""
+    _thread(thread_id)
+    try:
+        return threads.add(thread_id, threads.YOU, body.text)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc))
+
+
+@router.post("/threads/{thread_id}/reply")
+def thread_reply(thread_id: str, body: ThreadReply):
+    """One of the thread's agents answers it; its message is saved (and spoken with speak)."""
+    _thread(thread_id)
+    try:
+        return threads.reply(thread_id, body.agent, body.speak)
+    except (ValueError, store.AgentError) as exc:
+        raise HTTPException(422, str(exc))
+    except KeyError:
+        raise HTTPException(404, "Unknown agent.")
+    except Exception as exc:
+        log.exception("Voice agent %s failed in thread %s", body.agent, thread_id)
+        raise HTTPException(500, "The agent failed; see the Voxwell log.") from exc
 
 
 @router.websocket("/agents/{agent_id}/live")
