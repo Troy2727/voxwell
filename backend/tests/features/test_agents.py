@@ -358,6 +358,17 @@ def test_follow_languages_are_checked_and_tidied():
     assert make_agent(language="es", follow_languages=["es", "fr"])["follow_languages"] == ["fr"]
 
 
+def test_photo_is_saved_and_checked():
+    agent = make_agent()
+    assert agent["photo"] == -1  # none chosen: the app picks one by the agent's place in the list
+    assert client.put(f"/api/agents/agents/{agent['id']}", json={**agent, "photo": 5}).json()["photo"] == 5
+    assert store.get(agent["id"]).photo == 5
+    for bad in (6, -2):
+        r = client.put(f"/api/agents/agents/{agent['id']}", json={**agent, "photo": bad})
+        assert r.status_code == 422 and "photos" in r.json()["detail"]
+    assert store.get(agent["id"]).photo == 5  # a refused change keeps the old photo
+
+
 def test_follow_languages_round_trip():
     agent = make_agent(follow_languages=["es"])
     assert client.get(f"/api/agents/agents/{agent['id']}").json()["follow_languages"] == ["es"]

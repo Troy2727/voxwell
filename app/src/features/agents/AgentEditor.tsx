@@ -9,13 +9,16 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
+import AgentAvatar, { agentPhoto, PHOTO_COUNT } from './AgentAvatar';
 import type { Agent, AgentStatus } from './types';
 
 const names = new Intl.DisplayNames(['en'], { type: 'language' });
 
 /** Create or edit a saved agent. `agent` null means a new one. */
-export default function AgentEditor({ agent, status, voices, onSaved, onDeleted, onCancel }: {
+export default function AgentEditor({ agent, photo: shownPhoto, status, voices, onSaved, onDeleted, onCancel }: {
   agent: Agent | null;
+  /** The photo it shows now (or would, when new): picked at the start. */
+  photo: number;
   status: AgentStatus;
   voices: Voice[] | null;
   onSaved: (agent: Agent) => void;
@@ -29,6 +32,7 @@ export default function AgentEditor({ agent, status, voices, onSaved, onDeleted,
   const [tools, setTools] = useState<string[]>(agent?.tools ?? []);
   const [follow, setFollow] = useState<string[]>(agent?.follow_languages ?? []);
   const [moodMatch, setMoodMatch] = useState(agent?.mood_match ?? false);
+  const [photo, setPhoto] = useState(shownPhoto);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -40,7 +44,7 @@ export default function AgentEditor({ agent, status, voices, onSaved, onDeleted,
     setBusy(true);
     setError('');
     try {
-      const body = { name, system_prompt: prompt, voice, language, tools, follow_languages: follow.filter((c) => c !== language), mood_match: moodMatch };
+      const body = { name, system_prompt: prompt, voice, language, tools, follow_languages: follow.filter((c) => c !== language), mood_match: moodMatch, photo };
       const saved = agent
         ? await sendJson<Agent>(`/api/agents/agents/${agent.id}`, 'PUT', body)
         : await sendJson<Agent>('/api/agents/agents', 'POST', body);
@@ -69,6 +73,28 @@ export default function AgentEditor({ agent, status, voices, onSaved, onDeleted,
       <Field label="Name" htmlFor="agent-name">
         <Input id="agent-name" value={name} maxLength={80} disabled={busy} onChange={(e) => setName(e.target.value)} />
       </Field>
+      <fieldset className="flex flex-col gap-2">
+        <legend className="mb-2 text-sm leading-none font-medium">Photo</legend>
+        <div className="flex flex-wrap gap-3">
+          {Array.from({ length: PHOTO_COUNT }, (_, i) => (
+            <label key={i} className="group/photo cursor-pointer rounded-full">
+              <input
+                type="radio"
+                name="agent-photo"
+                className="peer sr-only"
+                aria-label={`Photo ${i + 1}`}
+                checked={photo === i}
+                disabled={busy}
+                onChange={() => setPhoto(i)}
+              />
+              <AgentAvatar
+                photo={agentPhoto(i)}
+                className="size-12 peer-checked:ring-cta-to peer-checked:shadow-cta-from/40 peer-checked:shadow-lg peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring group-hover/photo:ring-primary/50 peer-disabled:opacity-60"
+              />
+            </label>
+          ))}
+        </div>
+      </fieldset>
       <Field label="Instructions" htmlFor="agent-prompt" hint="Who the agent is and how it should answer. Replies are spoken, so short is better.">
         <Textarea id="agent-prompt" rows={4} maxLength={4000} value={prompt} disabled={busy} onChange={(e) => setPrompt(e.target.value)} />
       </Field>

@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { cn } from '@/lib/utils';
 
-// Six different people for the agents, taken in turn down the list (Unsplash, free to use).
+// Six different people for the agents: the one each agent picked, or taken in turn down the list (Unsplash, free to use).
+// The backend checks a picked photo against this count (PHOTOS in backend/voxwell/features/agents/store.py).
 const PHOTOS = [
   'photo-1599566150163-29194dcaad36',
   'photo-1535713875002-d1d0cf377fde',
@@ -11,7 +12,9 @@ const PHOTOS = [
   'photo-1544725176-7c40e5a71c5e',
 ].map((p) => `https://images.unsplash.com/${p}?auto=format&fit=crop&w=160&h=160&q=80`);
 
-/** The photo for the agent at this place in the list. */
+export const PHOTO_COUNT = PHOTOS.length;
+
+/** Photo number `index` (wrapping round), e.g. the agent's place in the list. */
 export const agentPhoto = (index: number) => PHOTOS[Math.max(0, index) % PHOTOS.length];
 
 /** An agent's picture: its photo, or the Voxwell V on the logo's navy when there is none or it can't load (offline). */

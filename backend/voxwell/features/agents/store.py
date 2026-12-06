@@ -13,6 +13,7 @@ from voxwell.paths import child_path, data_dir
 _ID = re.compile(r"^[0-9a-f]{12}$")
 MAX_NAME = 80
 MAX_PROMPT = 4000
+PHOTOS = 6  # the app's agent photos (app/src/features/agents/AgentAvatar.tsx)
 
 
 class AgentError(ValueError):
@@ -29,6 +30,7 @@ class Agent:
     tools: list[str] = field(default_factory=list)
     follow_languages: list[str] = field(default_factory=list)  # other languages it may answer in
     mood_match: bool = False  # spoken delivery follows how the user sounds (see mood)
+    photo: int = -1  # which of the app's photos it shows (0 to PHOTOS - 1); -1: one by its place in the list
 
 
 def _path(agent_id: str):
@@ -62,6 +64,8 @@ def validate(
 def save(agent: Agent) -> Agent:
     agent.name = agent.name.strip()
     validate(agent.name, agent.system_prompt, agent.voice, agent.language, agent.tools, agent.follow_languages)
+    if not -1 <= agent.photo < PHOTOS:
+        raise AgentError(f"Pick one of the {PHOTOS} photos.")
     agent.tools = [t for t in TOOLS if t in agent.tools]  # allowlist order, no duplicates
     agent.follow_languages = sorted(set(agent.follow_languages) - {agent.language})
     _path(agent.id).write_text(json.dumps(asdict(agent)), encoding="utf-8")
