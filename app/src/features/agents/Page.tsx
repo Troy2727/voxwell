@@ -109,8 +109,6 @@ export default function Page() {
                           on ? 'from-cta-from/25 via-cta-via/10 ring-primary/25 bg-linear-90 to-transparent ring-1 ring-inset' : 'hover:bg-primary/10',
                         )}
                       >
-                        {/* The open agent gets a gold bar on its left edge. */}
-                        <span aria-hidden className={cn('bg-primary absolute inset-y-2 left-0 w-[3px] rounded-r-full transition-opacity', on ? 'opacity-100' : 'opacity-0')} />
                         <AgentAvatar photo={photoOf(a.id)} className={on ?'ring-cta-to shadow-cta-from/40 shadow-lg' : 'group-hover/row:ring-primary/50'} />
                         <span className="min-w-0 flex-1">
                           <span className={cn('block truncate text-[15px] leading-5', on ? 'font-semibold' : 'font-medium')}>{a.name}</span>
