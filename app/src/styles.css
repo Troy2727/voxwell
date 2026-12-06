@@ -26,6 +26,8 @@
   --destructive: #c81e1e; /* 4.6:1 or more as text on every surface, 5.7:1 under white text */
   --success: #1a7f37;
   --highlight: #d97706; /* waveforms, voice discs */
+  --live: #0284c7; /* a voice conversation in progress: listening, speaking, live */
+  --live-foreground: #ffffff;
   --cta-from: #ff7a00; /* main buttons: orange to gold, same as FanClash's Create Debate */
   --cta-via: #ffa800;
   --cta-to: #ffc800;
@@ -62,6 +64,8 @@
   --destructive: #f47174; /* 4.6:1 or more as text on every surface, incl. outline buttons */
   --success: #3fb950;
   --highlight: #ffc800;
+  --live: #38bdf8;
+  --live-foreground: #0f141c;
   --cta-foreground: #0f141c;
   --border: #2a3a52;
   --input: #2a3a52;
@@ -100,6 +104,8 @@
   --color-destructive: var(--destructive);
   --color-success: var(--success);
   --color-highlight: var(--highlight);
+  --color-live: var(--live);
+  --color-live-foreground: var(--live-foreground);
   --color-cta-from: var(--cta-from);
   --color-cta-via: var(--cta-via);
   --color-cta-to: var(--cta-to);

@@ -1,15 +1,17 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { Bot, ChevronRight, Mic, Radio, Send, Square, Trash2, Wrench } from 'lucide-react';
 import { sendJson } from '@/api';
-import { EmptyState, ErrorAlert, Field, message, Muted, Section } from '@/components/page';
+import { EmptyState, ErrorAlert, Field, message, Muted } from '@/components/page';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { MicSelector } from '@/components/ui/mic-selector';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { type LiveMessage, useLiveAudio } from '@/hooks/use-live-audio';
 import { usePersisted } from '@/lib/persisted';
 import { cn } from '@/lib/utils';
+import AgentAvatar from './AgentAvatar';
 import { CutInDetector } from './cutIn';
 import { StreamPlayer } from './streamPlayer';
 import type { Agent, ToolCall } from './types';
@@ -95,7 +97,7 @@ function StreamText({ text }: { text: string }) {
 }
 
 /** Talk to one agent: type, hold to talk, or a hands-free live conversation. */
-export default function Conversation({ agent }: { agent: Agent }) {
+export default function Conversation({ agent, voice, photo }: { agent: Agent; voice?: string; photo?: string }) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
@@ -332,72 +334,128 @@ export default function Conversation({ agent }: { agent: Agent }) {
               : mode === 'hold' ? 'Listening while you hold…'
                 : 'Listening…';
 
+  const thinking = live.status === 'finishing' || pending > 0 || sending;
+  const onAir = live.status === 'listening' || playing; // a voice conversation is happening right now
+  const liveButton = 'bg-live text-live-foreground shadow-live/30 hover:bg-live/90 shadow-lg';
+
   return (
-    <Section
-      title={`Talk to ${agent.name}`}
-      action={
-        messages.length > 0 && (
+    <section aria-label={`Talk to ${agent.name}`} className="flex min-h-0 flex-1 flex-col">
+      <header className="flex items-center gap-3 border-b px-4 py-3 md:px-6">
+        {/* Hovering (or focusing) the agent's photo shows its name and voice. */}
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <span tabIndex={0} aria-label={`About ${agent.name}`} className="focus-visible:ring-ring/60 rounded-full transition hover:scale-105 focus-visible:ring-2 focus-visible:outline-none">
+              <AgentAvatar photo={photo} className={cn('size-11', onAir && 'ring-live shadow-live/40 shadow-lg motion-safe:animate-pulse')} />
+            </span>
+          </TooltipTrigger>
+          <TooltipContent side="bottom" sideOffset={6} className="flex flex-col items-center px-4 py-2">
+            <span className="text-sm font-bold">{agent.name}</span>
+            <span>Voice agent · {voice ?? 'Default voice'}</span>
+          </TooltipContent>
+        </Tooltip>
+        <div className="min-w-0 flex-1">
+          <h2 className="font-heading truncate text-lg leading-tight font-semibold">{`Talk to ${agent.name}`}</h2>
+          <p className="text-muted-foreground truncate text-xs">
+            {voice ?? 'Default voice'} · {languageNames.of(agent.language) ?? agent.language}
+          </p>
+        </div>
+        {messages.length > 0 && (
           <Button variant="ghost" size="sm" onClick={() => setMessages([])} disabled={active || sending}>
             <Trash2 /> Clear
           </Button>
-        )
-      }
-    >
-      <div className="flex max-h-[28rem] min-h-40 flex-col gap-3 overflow-y-auto rounded-xl border p-4">
+        )}
+      </header>
+
+      <div className="flex min-h-[45dvh] flex-1 flex-col gap-4 overflow-y-auto px-4 py-5 md:min-h-0 md:px-6">
         {messages.length === 0 ? (
-          <EmptyState icon={Bot} title="No conversation yet">
-            Type a message, hold the talk button, or start a live conversation.
-          </EmptyState>
+          <div className="m-auto">
+            <EmptyState icon={Bot} title="No conversation yet">
+              Type a message, hold the talk button, or start a live conversation.
+            </EmptyState>
+          </div>
         ) : (
           messages.map((m, i) => (
-            <div key={m.id} className={cn('flex max-w-[85%] flex-col gap-1', m.role === 'user' ? 'self-end items-end' : 'self-start')}>
-              <p
-                className={cn(
-                  'rounded-2xl px-3 py-2 text-sm leading-relaxed whitespace-pre-wrap',
-                  m.failed ? 'text-destructive border' : m.role === 'user' ? 'bg-primary text-primary-foreground' : 'bg-muted',
+            <div
+              key={m.id}
+              className={cn(
+                'motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-2 flex max-w-[min(36rem,85%)] gap-2.5 duration-300',
+                m.role === 'user' ? 'self-end' : 'self-start',
+              )}
+            >
+              {m.role === 'assistant' && <AgentAvatar photo={photo} className="mt-0.5 size-8" />}
+              <div className={cn('flex min-w-0 flex-col gap-1', m.role === 'user' && 'items-end')}>
+                <p
+                  className={cn(
+                    'rounded-2xl px-4 py-2.5 text-[15px] leading-relaxed whitespace-pre-wrap',
+                    m.failed
+                      ? 'text-destructive border'
+                      : m.role === 'user'
+                        ? 'from-cta-from via-cta-via to-cta-to text-cta-foreground shadow-cta-from/20 rounded-tr-md bg-linear-135 font-medium shadow-md'
+                        : 'bg-card ring-border rounded-tl-md ring-1 ring-inset',
+                  )}
+                >
+                  {m.role === 'assistant' && !m.failed ? <StreamText text={m.content} /> : m.content}
+                </p>
+                {m.language && follows.length > 0 && (
+                  <Muted className={cn('text-xs', m.language !== (messages.slice(0, i).reverse().find((x) => x.language)?.language ?? agent.language) && 'text-primary font-medium')}>
+                    {languageNames.of(m.language) ?? m.language}
+                  </Muted>
                 )}
-              >
-                {m.role === 'assistant' && !m.failed ? <StreamText text={m.content} /> : m.content}
-              </p>
-              {m.language && follows.length > 0 && (
-                <Muted className={cn('text-xs', m.language !== (messages.slice(0, i).reverse().find((x) => x.language)?.language ?? agent.language) && 'text-primary font-medium')}>
-                  {languageNames.of(m.language) ?? m.language}
-                </Muted>
-              )}
-              {m.interrupted && <Muted className="text-xs">Interrupted</Muted>}
-              {m.mood && (
-                <Badge variant="secondary" className="text-xs capitalize" aria-label={`Mood: ${m.mood}`}>
-                  {m.mood}
-                </Badge>
-              )}
-              {m.toolCalls && m.toolCalls.length > 0 && (
-                <div className="flex flex-col">
-                  {m.toolCalls.map((c, j) => <ToolChip key={j} call={c} />)}
-                </div>
-              )}
-              {m.warning && <Muted className="text-xs">{m.warning}</Muted>}
+                {m.interrupted && <Muted className="text-xs">Interrupted</Muted>}
+                {m.mood && (
+                  <Badge variant="secondary" className="text-xs capitalize" aria-label={`Mood: ${m.mood}`}>
+                    {m.mood}
+                  </Badge>
+                )}
+                {m.toolCalls && m.toolCalls.length > 0 && (
+                  <div className="flex flex-col">
+                    {m.toolCalls.map((c, j) => <ToolChip key={j} call={c} />)}
+                  </div>
+                )}
+                {m.warning && <Muted className="text-xs">{m.warning}</Muted>}
+              </div>
             </div>
           ))
+        )}
+        {thinking && !playing && (
+          // Typing bubble: three gold dots that bounce one after another (the words are in the status line).
+          <div aria-hidden className="motion-safe:animate-in motion-safe:fade-in flex items-end gap-2.5 self-start">
+            <AgentAvatar photo={photo} className="size-8" />
+            <span className="bg-card ring-border flex items-center gap-1 rounded-2xl rounded-tl-md px-4 py-3.5 ring-1 ring-inset">
+              {[0, 150, 300].map((delay) => (
+                <span key={delay} className="bg-primary size-1.5 rounded-full motion-safe:animate-bounce" style={{ animationDelay: `${delay}ms` }} />
+              ))}
+            </span>
+          </div>
         )}
         <div ref={bottom} />
       </div>
 
+      <div className="flex flex-col gap-3 border-t px-4 pt-3 pb-4 md:px-6">
       <form
-        className="flex gap-2"
+        className="bg-background/60 focus-within:ring-ring/40 flex items-center gap-1.5 rounded-2xl border p-1.5 transition focus-within:ring-2"
         onSubmit={(e) => {
           e.preventDefault();
           void sendText();
         }}
       >
-        <Input value={text} placeholder={`Message ${agent.name}`} maxLength={2000} disabled={sending || active} onChange={(e) => setText(e.target.value)} />
-        <Button type="submit" disabled={sending || active || !text.trim()}>
-          <Send /> Send
+        <Input
+          value={text}
+          placeholder={`Message ${agent.name}`}
+          maxLength={2000}
+          disabled={sending || active}
+          onChange={(e) => setText(e.target.value)}
+          className="h-9 flex-1 border-0 bg-transparent px-2.5 text-[15px] shadow-none focus-visible:ring-0 dark:bg-transparent"
+        />
+        <Button type="submit" size="icon" aria-label="Send" className="size-9 shrink-0 rounded-full" disabled={sending || active || !text.trim()}>
+          <Send />
         </Button>
       </form>
 
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-center gap-2">
         <Button
-          variant={mode === 'hold' ? 'destructive' : 'outline'}
+          variant="outline"
+          className={cn('rounded-full', mode === 'hold' && liveButton)}
           disabled={sending || muted || mode === 'live' || live.status === 'finishing'}
           onPointerDown={() => void pressTalk()}
           onPointerUp={releaseTalk}
@@ -412,29 +470,33 @@ export default function Conversation({ agent }: { agent: Agent }) {
           <Mic /> Hold to talk
         </Button>
         <Button
-          variant={mode === 'live' ? 'destructive' : 'default'}
+          className={cn('rounded-full', mode === 'live' && liveButton)}
           disabled={sending || mode === 'hold' || live.status === 'finishing' || (!active && muted)}
           onClick={mode === 'live' ? live.stop : startLive}
         >
           {mode === 'live' ? <Square /> : <Radio />} {mode === 'live' ? 'End conversation' : 'Live conversation'}
         </Button>
         {state && (
-          <span aria-live="polite" className={live.speaking ? 'text-destructive text-sm' : 'text-muted-foreground text-sm'}>
+          <span aria-live="polite" className={cn('flex items-center gap-2 text-sm', onAir || live.speaking ? 'text-live' : 'text-muted-foreground')}>
+            {onAir && <span aria-hidden className="bg-live size-2 rounded-full motion-safe:animate-pulse" />}
             {state}
           </span>
         )}
       </div>
-      <Field label="Microphone" hint={muted ? 'Muted: unmute it to talk.' : cutInOn ? 'In a live conversation, start talking to interrupt the agent.' : 'The microphone pauses while the agent speaks.'}>
-        <MicSelector value={device} onValueChange={setDevice} muted={muted} onMutedChange={setMuted} disabled={active} className="w-full justify-start border sm:w-full" />
-      </Field>
-      <label className="flex items-center gap-2 text-sm">
-        <Checkbox checked={cutInOn} onCheckedChange={(on) => setCutInOn(on === true)} aria-label="Talk over the agent to interrupt it" />
-        Talk over the agent to interrupt it
-      </label>
+      <div className="grid items-end gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
+        <Field label="Microphone" hint={muted ? 'Muted: unmute it to talk.' : cutInOn ? 'In a live conversation, start talking to interrupt the agent.' : 'The microphone pauses while the agent speaks.'}>
+          <MicSelector value={device} onValueChange={setDevice} muted={muted} onMutedChange={setMuted} disabled={active} className="w-full justify-start border sm:w-full" />
+        </Field>
+        <label className="flex items-center gap-2 pb-6 text-sm">
+          <Checkbox checked={cutInOn} onCheckedChange={(on) => setCutInOn(on === true)} aria-label="Talk over the agent to interrupt it" />
+          Talk over the agent to interrupt it
+        </label>
+      </div>
       {warning && <Muted className="text-xs">{warning}</Muted>}
       <div role="alert">
         <ErrorAlert message={error || live.error} />
       </div>
-    </Section>
+      </div>
+    </section>
   );
 }
