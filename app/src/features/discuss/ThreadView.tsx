@@ -10,13 +10,14 @@ import AgentAvatar from '../agents/AgentAvatar';
 import type { Agent } from '../agents/types';
 import { type Thread, type ThreadMessage, YOU } from './types';
 
-// Each agent's bubbles get their own color, in the order they are in the thread (yours stay orange to gold):
-// navy, then teal green, then sky blue, then violet.
+// Each agent's bubbles get their own color from Voxwell's palette, in the order they are in the thread
+// (yours stay the solid orange-to-gold of the buttons): the logo's navy, then the live blue, then a tint of
+// the logo's orange, then a tint of its amber.
 const AGENT_BUBBLES = [
   'bg-card ring-1 ring-inset ring-border',
-  'bg-teal-600/25 ring-1 ring-inset ring-teal-400/30',
-  'bg-sky-500/15 ring-1 ring-inset ring-sky-400/30',
-  'bg-violet-500/15 ring-1 ring-inset ring-violet-400/30',
+  'bg-live/25 ring-1 ring-inset ring-live/50',
+  'bg-cta-from/15 ring-1 ring-inset ring-cta-from/35',
+  'bg-highlight/10 ring-1 ring-inset ring-highlight/30',
 ];
 
 const clock = (iso: string) => new Date(iso).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
