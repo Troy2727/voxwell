@@ -46,6 +46,7 @@ test('a thread shows each agent in its own color, and both answer your message i
   const main = page.getByRole('main');
 
   await expect(main.getByTestId('thread-row')).toContainText('Lucía: La cuenta, por favor.');
+  await expect(main.getByTestId('thread-faces').locator('img')).toHaveCount(2);
   const view = main.getByTestId('thread-view');
   await expect(view.getByRole('heading', { name: 'Ordering dinner in Madrid' })).toBeVisible();
   await expect(view.getByTestId('thread-people')).toHaveText('You, Maya and Lucía');
@@ -73,7 +74,7 @@ test('a thread shows each agent in its own color, and both answer your message i
   expect(replied.at(-1)).toBe('ag-1');
 });
 
-test('a new thread with the agents you pick', async ({ page }) => {
+test('every agent is in the left panel; tapping one with no thread starts one with it', async ({ page }) => {
   await installMockBackend(page);
   let created: unknown = null;
   await page.route(`${BACKEND}/api/agents/agents`, (r) => r.fulfill({ json: AGENTS }));
@@ -90,10 +91,13 @@ test('a new thread with the agents you pick', async ({ page }) => {
   const main = page.getByRole('main');
   await expect(main.getByText('No threads yet.')).toBeVisible();
 
-  await main.getByRole('button', { name: 'New thread' }).click();
+  await expect(main.getByTestId('agent-face')).toHaveText(['Maya', 'Lucía']);
+
+  await main.getByTestId('agent-face').filter({ hasText: 'Lucía' }).click();
   const form = main.getByRole('form', { name: 'New thread' });
+  await expect(form.getByRole('checkbox', { name: 'Lucía' })).toBeChecked();
+  await expect(form.getByRole('checkbox', { name: 'Maya' })).not.toBeChecked();
   await form.getByLabel('What is it about?').fill('Weekend plans');
-  await form.getByRole('checkbox', { name: 'Maya' }).click(); // both start picked: leave just Lucía
   await form.getByRole('button', { name: 'Start thread' }).click();
 
   expect(created).toEqual({ title: 'Weekend plans', agents: ['ag-2'] });

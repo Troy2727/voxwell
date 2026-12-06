@@ -20,6 +20,8 @@ export default function Page() {
   const [selected, setSelected] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [query, setQuery] = useState('');
+  // The agent a new thread starts with, when it was opened from that agent's face; null: the first two.
+  const [starter, setStarter] = useState<string | null>(null);
 
   const refresh = useCallback(() => api<ThreadSummary[]>('/api/agents/threads').then(setThreads), []);
   useEffect(() => {
@@ -44,6 +46,14 @@ export default function Page() {
   const shown = (threads ?? []).filter((t) => !needle || t.title.toLowerCase().includes(needle));
   const open = selected !== null || creating; // phones show the thread (or the new-thread form) instead of the list
 
+  /** The agent's latest thread (the list is newest first), or a new thread with it picked. */
+  const openAgent = (id: string) => {
+    const latest = (threads ?? []).find((t) => t.agents.includes(id));
+    setCreating(!latest);
+    setStarter(id);
+    setSelected(latest?.id ?? null);
+  };
+
   const created = (t: Thread) => {
     setCreating(false);
     setSelected(t.id);
@@ -57,7 +67,13 @@ export default function Page() {
       description="Threads where you and your voice agents talk it over. They answer in turn and hear each other."
       actions={
         agents && agents.length > 0 && (
-          <Button onClick={() => setCreating(true)} disabled={creating}>
+          <Button
+            onClick={() => {
+              setStarter(null);
+              setCreating(true);
+            }}
+            disabled={creating && starter === null}
+          >
             <Plus /> New thread
           </Button>
         )
@@ -88,6 +104,23 @@ export default function Page() {
                   />
                 </label>
               </div>
+              {/* All your agents, like a messenger's contacts row: tap one to open its latest thread, or start one. */}
+              <ul aria-label="Agents" className="flex shrink-0 gap-1 overflow-x-auto border-b px-2 pb-3">
+                {agents.map((a) => (
+                  <li key={a.id}>
+                    <button
+                      type="button"
+                      data-testid="agent-face"
+                      onClick={() => openAgent(a.id)}
+                      className="hover:bg-primary/10 focus-visible:ring-ring/60 flex w-[4.25rem] flex-col items-center gap-1 rounded-xl px-1 py-1.5 transition-colors focus-visible:ring-2 focus-visible:outline-none"
+                    >
+                      <AgentAvatar photo={photoOf(a.id)} className="size-11" />
+                      <span className="w-full truncate text-center text-xs">{a.name}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <p className="text-muted-foreground px-5 pt-3 pb-1 text-[11px] font-semibold tracking-[0.12em] uppercase">Threads</p>
               <ul className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-2 pb-3">
                 {shown.map((t) => {
                   const on = t.id === selected && !creating;
@@ -106,10 +139,15 @@ export default function Page() {
                           on ? 'from-cta-from/25 via-cta-via/10 ring-primary/25 bg-linear-90 to-transparent ring-1 ring-inset' : 'hover:bg-primary/10',
                         )}
                       >
-                        {/* The thread's agents: the first one's face, the second peeking out behind it. */}
-                        <span className="relative shrink-0">
-                          <AgentAvatar photo={photoOf(t.agents[0])} className={cn('size-11', on ? 'ring-cta-to' : 'group-hover/row:ring-primary/50')} />
-                          {t.agents[1] && <AgentAvatar photo={photoOf(t.agents[1])} className="ring-sidebar absolute -right-1.5 -bottom-1 size-6" />}
+                        {/* Everyone in the thread, side by side (up to three faces). */}
+                        <span data-testid="thread-faces" className="flex shrink-0">
+                          {t.agents.slice(0, 3).map((id, i) => (
+                            <AgentAvatar
+                              key={id}
+                              photo={photoOf(id)}
+                              className={cn('ring-sidebar size-9', i > 0 && '-ml-3', on ? 'ring-cta-to' : 'group-hover/row:ring-primary/50')}
+                            />
+                          ))}
                         </span>
                         <span className="min-w-0 flex-1">
                           <span className="flex items-baseline gap-2">
@@ -132,7 +170,7 @@ export default function Page() {
             </nav>
             <div className={cn('min-h-0 min-w-0 flex-col md:flex', open ? 'flex' : 'hidden')}>
               {creating ? (
-                <NewThread agents={agents} photoOf={photoOf} onCreated={created} onCancel={() => setCreating(false)} />
+                <NewThread key={starter ?? ''} agents={agents} first={starter} photoOf={photoOf} onCreated={created} onCancel={() => setCreating(false)} />
               ) : selected ? (
                 <ThreadView
                   key={selected}
@@ -162,14 +200,16 @@ export default function Page() {
 }
 
 /** A new thread: its title and the agents in it. */
-function NewThread({ agents, photoOf, onCreated, onCancel }: {
+function NewThread({ agents, first, photoOf, onCreated, onCancel }: {
   agents: Agent[];
+  /** Start with just this agent picked; null: the first two. */
+  first: string | null;
   photoOf: (id: string) => string;
   onCreated: (t: Thread) => void;
   onCancel: () => void;
 }) {
   const [title, setTitle] = useState('');
-  const [picked, setPicked] = useState<string[]>(agents.slice(0, 2).map((a) => a.id));
+  const [picked, setPicked] = useState<string[]>(first ? [first] : agents.slice(0, 2).map((a) => a.id));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
