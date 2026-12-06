@@ -369,6 +369,23 @@ def test_photo_is_saved_and_checked():
     assert store.get(agent["id"]).photo == 5  # a refused change keeps the old photo
 
 
+def test_talk_between_two_agents_is_kept():
+    maya, lucia = make_agent(name="Maya"), make_agent(name="Lucía")
+    url = f"/api/agents/talks/{maya['id']}/{lucia['id']}"
+    assert client.get(url).json() == {"topic": "", "lines": []}  # they haven't talked yet
+    lines = [{"agent": maya["id"], "text": "How do I ask for the bill?"}, {"agent": lucia["id"], "text": "La cuenta, por favor."}]
+    assert client.put(url, json={"topic": "dinner in Madrid", "lines": lines}).status_code == 200
+    # The same talk whichever of the two opens it.
+    saved = client.get(f"/api/agents/talks/{lucia['id']}/{maya['id']}").json()
+    assert saved == {"topic": "dinner in Madrid", "lines": lines}
+    # A line from someone else, an unknown agent or an agent with itself is refused.
+    other = make_agent(name="Leo")
+    assert client.put(url, json={"lines": [{"agent": other["id"], "text": "Hi"}]}).status_code == 422
+    assert client.get(f"/api/agents/talks/{maya['id']}/0123456789ab").status_code == 404
+    assert client.get(f"/api/agents/talks/{maya['id']}/{maya['id']}").status_code == 404
+    assert client.get(url).json() == saved  # a refused save keeps the talk
+
+
 def test_follow_languages_round_trip():
     agent = make_agent(follow_languages=["es"])
     assert client.get(f"/api/agents/agents/{agent['id']}").json()["follow_languages"] == ["es"]

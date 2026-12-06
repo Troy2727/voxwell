@@ -48,6 +48,41 @@ test('two agents take turns, each hearing the other', async ({ page }) => {
   await expect(main.getByRole('heading', { name: 'Talk to Maya' })).toBeVisible();
 });
 
+test('their last talk is there when you open it, and a new one is saved', async ({ page }) => {
+  await installMockBackend(page);
+  await page.route(`${BACKEND}/api/agents/agents`, (r) => r.fulfill({ json: AGENTS }));
+  const saves: unknown[] = [];
+  await page.route(`${BACKEND}/api/agents/talks/ag-1/ag-2`, (r) => {
+    if (r.request().method() === 'PUT') {
+      saves.push(r.request().postDataJSON());
+      return r.fulfill({ json: r.request().postDataJSON() });
+    }
+    return r.fulfill({
+      json: { topic: 'ordering dinner in Madrid', lines: [{ agent: 'ag-1', text: 'How do I ask for the bill?' }, { agent: 'ag-2', text: 'La cuenta, por favor.' }] },
+    });
+  });
+  await page.route(/\/api\/agents\/agents\/ag-\d\/chat$/, (r) => r.fulfill({ json: { reply: 'Hola', tool_calls: [], language: 'en' } }));
+  await page.goto('/');
+  await openFeature(page, 'Voice agents');
+  const main = page.getByRole('main');
+
+  await main.getByRole('button', { name: 'Talk with another agent' }).click();
+  const lines = main.getByTestId('talk-line');
+  await expect(lines).toHaveCount(2);
+  await expect(lines.first()).toContainText('Maya');
+  await expect(lines.first()).toContainText('How do I ask for the bill?');
+  await expect(lines.nth(1)).toContainText('Lucía');
+  await expect(main.getByLabel('Topic')).toHaveValue('ordering dinner in Madrid');
+
+  await main.getByRole('button', { name: 'Start' }).click();
+  await expect(lines).toHaveCount(6);
+  await expect.poll(() => saves.length).toBe(1);
+  expect(saves[0]).toEqual({
+    topic: 'ordering dinner in Madrid',
+    lines: ['ag-1', 'ag-2', 'ag-1', 'ag-2', 'ag-1', 'ag-2'].map((agent) => ({ agent, text: 'Hola' })),
+  });
+});
+
 test('one agent alone has no talk button', async ({ page }) => {
   await installMockBackend(page);
   await page.route(`${BACKEND}/api/agents/agents`, (r) => r.fulfill({ json: AGENTS.slice(0, 1) }));
