@@ -5,7 +5,7 @@ import { EmptyState, ErrorAlert, message, Page as PageLayout, Section } from '@/
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
-import AgentAvatar, { agentPhoto } from './AgentAvatar';
+import AgentAvatar, { agentPhoto, PHOTO_COUNT } from './AgentAvatar';
 import AgentEditor from './AgentEditor';
 import Conversation from './Conversation';
 import type { Agent, AgentStatus } from './types';
@@ -31,10 +31,15 @@ export default function Page() {
   }, []);
 
   const current = agents?.find((a) => a.id === selected) ?? null;
+  const edited = agents?.find((a) => a.id === editing) ?? null; // null for a new agent
   const needle = query.trim().toLowerCase();
   const shown = (agents ?? []).filter((a) => !needle || a.name.toLowerCase().includes(needle));
-  // By place in the whole list (not the search results), so an agent keeps its face while you search.
-  const photoOf = (id: string) => agentPhoto((agents ?? []).findIndex((a) => a.id === id));
+  // The photo the agent picked, or one by its place in the whole list (not the search results), so it keeps its face while you search.
+  const photoNumber = (a: Agent) => ((a.photo ?? -1) >= 0 ? a.photo! : Math.max(0, (agents ?? []).indexOf(a)) % PHOTO_COUNT);
+  const photoOf = (id: string) => {
+    const a = (agents ?? []).find((x) => x.id === id);
+    return agentPhoto(a ? photoNumber(a) : 0);
+  };
   const voiceName = (id: string) => voices?.find((v) => v.id === id)?.name ?? 'Default voice';
   const languageName = (code: string) => new Intl.DisplayNames(['en'], { type: 'language' }).of(code) ?? code;
   const saved = (agent: Agent) => {
@@ -143,7 +148,8 @@ export default function Page() {
                 <div className="min-h-0 flex-1 overflow-y-auto p-4 md:p-6">
                   <AgentEditor
                     key={editing}
-                    agent={editing === 'new' ? null : (agents.find((a) => a.id === editing) ?? null)}
+                    agent={edited}
+                    photo={edited ? photoNumber(edited) : agents.length % PHOTO_COUNT}
                     status={status}
                     voices={voices}
                     onSaved={saved}

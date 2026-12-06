@@ -35,6 +35,7 @@ class AgentSettings(BaseModel):
     tools: list[str] = Field(default_factory=list)
     follow_languages: list[str] = Field(default_factory=list)
     mood_match: bool = False
+    photo: int = -1
 
 
 def _get(agent_id: str) -> store.Agent:
