@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
-import { Bot, ChevronRight, Mic, Radio, Send, Square, Trash2, Wrench } from 'lucide-react';
+import { Bot, ChevronRight, MessagesSquare, Mic, Radio, Send, Square, Trash2, Wrench } from 'lucide-react';
 import { sendJson } from '@/api';
 import { EmptyState, ErrorAlert, Field, message, Muted } from '@/components/page';
 import { Badge } from '@/components/ui/badge';
@@ -97,7 +97,13 @@ function StreamText({ text }: { text: string }) {
 }
 
 /** Talk to one agent: type, hold to talk, or a hands-free live conversation. */
-export default function Conversation({ agent, voice, photo }: { agent: Agent; voice?: string; photo?: string }) {
+export default function Conversation({ agent, voice, photo, onTalkWith }: {
+  agent: Agent;
+  voice?: string;
+  photo?: string;
+  /** Opens the screen where this agent talks with another one (only when there is another). */
+  onTalkWith?: () => void;
+}) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
@@ -359,6 +365,11 @@ export default function Conversation({ agent, voice, photo }: { agent: Agent; vo
             {voice ?? 'Default voice'} · {languageNames.of(agent.language) ?? agent.language}
           </p>
         </div>
+        {onTalkWith && (
+          <Button variant="ghost" size="sm" onClick={onTalkWith} disabled={active || sending}>
+            <MessagesSquare /> Talk with another agent
+          </Button>
+        )}
         {messages.length > 0 && (
           <Button variant="ghost" size="sm" onClick={() => setMessages([])} disabled={active || sending}>
             <Trash2 /> Clear

@@ -7,6 +7,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 import AgentAvatar, { agentPhoto, PHOTO_COUNT } from './AgentAvatar';
 import AgentEditor from './AgentEditor';
+import AgentsTalk from './AgentsTalk';
 import Conversation from './Conversation';
 import type { Agent, AgentStatus } from './types';
 
@@ -18,6 +19,8 @@ export default function Page() {
   const [selected, setSelected] = useState<string | null>(null);
   const [editing, setEditing] = useState<'new' | string | null>(null);
   const [query, setQuery] = useState('');
+  // The agent whose "Talk with another agent" screen is open; opening another agent shows its chat again.
+  const [talkingFrom, setTalkingFrom] = useState<string | null>(null);
 
   useEffect(() => {
     Promise.all([api<AgentStatus>('/api/agents/status'), api<Agent[]>('/api/agents/agents')])
@@ -156,7 +159,24 @@ export default function Page() {
                   />
                 </div>
               ) : (
-                current && <Conversation key={current.id} agent={current} voice={voiceName(current.voice)} photo={photoOf(current.id)} />
+                current &&
+                (talkingFrom === current.id ? (
+                  <AgentsTalk
+                    key={current.id}
+                    a={current}
+                    others={agents.filter((a) => a.id !== current.id)}
+                    photoOf={photoOf}
+                    onClose={() => setTalkingFrom(null)}
+                  />
+                ) : (
+                  <Conversation
+                    key={current.id}
+                    agent={current}
+                    voice={voiceName(current.voice)}
+                    photo={photoOf(current.id)}
+                    onTalkWith={agents.length > 1 ? () => setTalkingFrom(current.id) : undefined}
+                  />
+                ))
               )}
             </div>
           </div>
