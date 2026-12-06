@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { MessagesSquare, Play, Square, X } from 'lucide-react';
-import { sendJson } from '@/api';
+import { api, sendJson } from '@/api';
 import { ChoiceSelect } from '@/components/choice-select';
 import { EmptyState, ErrorAlert, message } from '@/components/page';
 import { Button } from '@/components/ui/button';
@@ -15,6 +15,12 @@ const HISTORY = 12; // as in Conversation: the server uses at most this many ear
 interface Line {
   who: 'a' | 'b';
   text: string;
+}
+
+/** A pair's last talk as the server keeps it: each line names the agent that said it. */
+interface SavedTalk {
+  topic: string;
+  lines: { agent: string; text: string }[];
 }
 
 /**
@@ -41,6 +47,23 @@ export default function AgentsTalk({ a, others, photoOf, onClose }: {
   useEffect(() => {
     bottom.current?.scrollIntoView({ block: 'end' });
   }, [lines, turn]);
+  // The pair's last talk is there when you open it, like a chat thread.
+  const talkUrl = b ? `/api/agents/talks/${a.id}/${b.id}` : '';
+  useEffect(() => {
+    if (!talkUrl) return;
+    let current = true;
+    setLines([]);
+    api<SavedTalk>(talkUrl)
+      .then((t) => {
+        if (!current) return;
+        setLines(t.lines.map((l) => ({ who: l.agent === a.id ? 'a' : 'b', text: l.text })));
+        setTopic(t.topic);
+      })
+      .catch(() => {}); // nothing saved, or a Voxwell from before saved talks: start empty
+    return () => {
+      current = false;
+    };
+  }, [talkUrl, a.id]);
   // Leaving (another agent, another page) ends the conversation and its sound.
   useEffect(() => () => {
     stopped.current = true;
@@ -82,6 +105,10 @@ export default function AgentsTalk({ a, others, photoOf, onClose }: {
       setError(message(e));
     } finally {
       setTurn(null);
+      if (said.length) {
+        const saved: SavedTalk = { topic: topic.trim(), lines: said.map((l) => ({ agent: (l.who === 'a' ? a : b).id, text: l.text })) };
+        sendJson(talkUrl, 'PUT', saved).catch(() => {}); // the talk still shows; it just won't be there next time
+      }
     }
   };
 
