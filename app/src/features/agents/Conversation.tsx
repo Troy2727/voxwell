@@ -495,6 +495,7 @@ export default function Conversation({ agent, voice, photo, onTalkWith }: {
 
       <div className="flex flex-wrap items-center gap-2">
         <Button
+          variant="outline"
           className={cn('rounded-full', mode === 'hold' && liveButton)}
           disabled={sending || muted || mode === 'live' || live.status === 'finishing'}
           onPointerDown={() => void pressTalk()}
