@@ -29,8 +29,8 @@ export default function Page() {
       .then(([a, t]) => {
         setAgents(a);
         setThreads(t);
-        // Phones open on the list; wider screens show the latest thread beside it.
-        if (window.matchMedia('(min-width: 768px)').matches) setSelected(t[0]?.id ?? null);
+        // Every screen opens on the latest thread: beside the list on wide screens, with "Back to threads" on phones.
+        setSelected(t[0]?.id ?? null);
       })
       .catch((e) => setLoadError(message(e)));
   }, []);
