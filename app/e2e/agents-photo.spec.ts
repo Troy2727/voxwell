@@ -24,3 +24,28 @@ test('a picked photo is saved and shown in the list', async ({ page }) => {
   await main.getByRole('button', { name: 'Edit Picky' }).click();
   await expect(main.getByRole('radio', { name: 'Photo 3' })).toBeChecked();
 });
+
+test('on a phone every agent shows in the list with its own face, and the chat title is not cut short', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await installMockBackend(page);
+  const base = { system_prompt: '', voice: '', language: 'en', tools: [], follow_languages: [], mood_match: false, photo: -1 };
+  const names = ['Daily briefing', 'Leo', 'Lucía', 'Maya'];
+  await page.route('**/api/agents/agents', (r) => r.fulfill({ json: names.map((name, i) => ({ ...base, id: `ag-${i}`, name })) }));
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Toggle Sidebar' }).first().click();
+  await openFeature(page, 'Voice agents');
+  const main = page.getByRole('main');
+
+  const nav = main.getByRole('navigation', { name: 'Agents' });
+  const faces: string[] = [];
+  for (const name of names) {
+    const row = nav.getByRole('button', { name, exact: true });
+    await expect(row).toBeInViewport({ ratio: 1 }); // not hidden in a short scrolling box
+    faces.push((await row.locator('img').getAttribute('src'))!);
+  }
+  expect(new Set(faces).size).toBe(names.length);
+
+  const title = main.getByRole('heading', { name: 'Talk to Daily briefing' });
+  expect(await title.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await expect(main.getByRole('button', { name: 'Talk with another agent' })).toBeVisible();
+});

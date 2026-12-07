@@ -366,8 +366,9 @@ export default function Conversation({ agent, voice, photo, onTalkWith }: {
           </p>
         </div>
         {onTalkWith && (
-          <Button variant="ghost" size="sm" onClick={onTalkWith} disabled={active || sending}>
-            <MessagesSquare /> Talk with another agent
+          <Button variant="ghost" size="sm" aria-label="Talk with another agent" onClick={onTalkWith} disabled={active || sending}>
+            {/* On a phone only the icon, so the title keeps its room. */}
+            <MessagesSquare /> <span className="hidden sm:inline">Talk with another agent</span>
           </Button>
         )}
         {messages.length > 0 && (
