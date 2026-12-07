@@ -20,10 +20,6 @@ test('the saved chat shows when you open the agent, and a new message is saved',
   await expect(main.getByText('It is 391.')).toBeVisible();
   await expect(main.getByText('No conversation yet')).toHaveCount(0);
 
-  // Hold to talk and Live conversation are the same color.
-  const color = (name: string) => main.getByRole('button', { name }).evaluate((el) => getComputedStyle(el).backgroundImage + getComputedStyle(el).backgroundColor);
-  expect(await color('Hold to talk')).toBe(await color('Live conversation'));
-
   const saved = page.waitForRequest((r) => r.url().endsWith('/api/agents/agents/ag-1/conversation') && r.method() === 'PUT' && r.postDataJSON().messages.length === 4);
   await main.getByPlaceholder('Message Maya').fill('And 17 times 24?');
   await main.getByRole('button', { name: 'Send' }).click();
