@@ -10,7 +10,7 @@ from fastapi import APIRouter, HTTPException, WebSocket
 from pydantic import BaseModel, Field
 
 from voxwell import live_audio
-from voxwell.features.agents import conversation, language, mood, store, talks, threads, tools
+from voxwell.features.agents import chats, conversation, language, mood, store, talks, threads, tools
 from voxwell.features.voice_cloning.engine import LANGUAGES
 
 log = logging.getLogger(__name__)
@@ -75,8 +75,32 @@ def update_agent(agent_id: str, settings: AgentSettings):
 @router.delete("/agents/{agent_id}")
 def delete_agent(agent_id: str):
     _get(agent_id)
+    chats.delete(agent_id)
     store.delete(agent_id)
     return {"deleted": agent_id}
+
+
+class Chat(BaseModel):
+    messages: list[dict] = Field(default_factory=list)  # {"role": "user" or "assistant", "content": ..., optional mood/language/warning/interrupted}
+
+
+@router.get("/agents/{agent_id}/conversation")
+def get_chat(agent_id: str):
+    """Your chat with the agent, kept so it is there when you come back."""
+    try:
+        return chats.get(agent_id)
+    except KeyError:
+        raise HTTPException(404, "Unknown agent.")
+
+
+@router.put("/agents/{agent_id}/conversation")
+def save_chat(agent_id: str, chat: Chat):
+    try:
+        return chats.save(agent_id, chat.messages)
+    except KeyError:
+        raise HTTPException(404, "Unknown agent.")
+    except ValueError as exc:
+        raise HTTPException(422, str(exc))
 
 
 class ChatRequest(BaseModel):

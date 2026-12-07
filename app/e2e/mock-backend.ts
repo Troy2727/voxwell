@@ -235,6 +235,8 @@ function routes(): [string | RegExp, Reply][] {
       agents = [{ id: 'ag-1', ...request.postDataJSON() }];
       return agents[0];
     }],
+    [/^GET \/api\/agents\/agents\/[^/]+\/conversation$/, { messages: [] }],
+    [/^PUT \/api\/agents\/agents\/[^/]+\/conversation$/, (_url: URL, request: Request) => request.postDataJSON()],
     ['POST /api/agents/agents/ag-1/chat', { reply: '17 times 23 is 391.', tool_calls: [{ tool: 'calculator', arguments: { expression: '17*23' }, result: '391' }], audio: TONE_URL }],
 
     ['GET /api/integrations/info', {

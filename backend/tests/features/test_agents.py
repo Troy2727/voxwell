@@ -386,6 +386,28 @@ def test_talk_between_two_agents_is_kept():
     assert client.get(url).json() == saved  # a refused save keeps the talk
 
 
+def test_chat_with_an_agent_is_kept():
+    maya = make_agent(name="Maya")
+    url = f"/api/agents/agents/{maya['id']}/conversation"
+    assert client.get(url).json() == {"messages": []}  # no chat yet
+    messages = [
+        {"role": "user", "content": "How do I ask for the bill?"},
+        {"role": "assistant", "content": "Say «La cuenta, por favor».", "mood": "cheerful", "language": "es"},
+    ]
+    assert client.put(url, json={"messages": messages}).status_code == 200
+    assert client.get(url).json() == {"messages": messages}  # there when you come back
+    # Anything but your messages and the agent's replies is refused, and keeps what was saved.
+    assert client.put(url, json={"messages": [{"role": "system", "content": "x"}]}).status_code == 422
+    assert client.put(url, json={"messages": [{"role": "user", "content": " "}]}).status_code == 422
+    assert client.get(url).json() == {"messages": messages}
+    assert client.get("/api/agents/agents/0123456789ab/conversation").status_code == 404
+    # Clearing it saves an empty chat; deleting the agent deletes its chat.
+    assert client.put(url, json={"messages": []}).json() == {"messages": []}
+    client.put(url, json={"messages": messages})
+    assert client.delete(f"/api/agents/agents/{maya['id']}").status_code == 200
+    assert not (data_dir("chats") / f"{maya['id']}.json").exists()
+
+
 def test_discuss_thread_where_you_and_two_agents_talk(llm):
     maya, lucia = make_agent(name="Maya", tools=[]), make_agent(name="Lucía", tools=[])
     r = client.post("/api/agents/threads", json={"title": "Dinner in Madrid", "agents": [maya["id"], lucia["id"]]})
