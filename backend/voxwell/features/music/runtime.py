@@ -28,8 +28,8 @@ from voxwell.paths import data_dir, replace_file
 log = logging.getLogger(__name__)
 
 COMMIT = "ca1e85fe9430179831e6bc6be790c332190a3866"
-SOURCE_URL = f"https://codeload.github.com/ACE-Step/ACE-Step-1.5/zip/{COMMIT}"
-WEIGHTS_REPO = "ACE-Step/Ace-Step1.5"
+SOURCE_URL = f"https://codeload.github.com/ACE-Music/ACE-Step-1.5/zip/{COMMIT}"
+WEIGHTS_REPO = "ACE-Music/Ace-Step1.5"
 WEIGHTS_REVISION = "19671f406d603126926c1b7e2adc169acbcade22"
 # The turbo DiT with its VAE and text encoder. The repo's 5 Hz planning LM (3.7 GB) is left out and
 # never loaded (ACESTEP_INIT_LLM=false): the DiT alone turns a description and lyrics into a song.
