@@ -11,11 +11,11 @@ import type { Agent } from '../agents/types';
 import { type Thread, type ThreadMessage, YOU } from './types';
 
 // Each agent's bubbles get their own color from Voxwell's palette, in the order they are in the thread
-// (yours stay the solid orange-to-gold of the buttons): the logo's navy, then the live blue, then a tint of
-// the logo's orange, then a tint of its amber.
+// (yours stay the solid orange-to-gold of the buttons): the logo's navy, then that same orange-to-gold, then
+// a tint of the logo's orange, then a tint of its amber.
 const AGENT_BUBBLES = [
   'bg-card ring-1 ring-inset ring-border',
-  'bg-live/25 ring-1 ring-inset ring-live/50',
+  'from-cta-from via-cta-via to-cta-to text-cta-foreground shadow-cta-from/20 bg-linear-135 font-medium shadow-md',
   'bg-cta-from/15 ring-1 ring-inset ring-cta-from/35',
   'bg-highlight/10 ring-1 ring-inset ring-highlight/30',
 ];
