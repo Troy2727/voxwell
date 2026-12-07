@@ -105,3 +105,28 @@ test('every agent is in the left panel; tapping one with no thread starts one wi
   await expect(main.getByText('No messages yet')).toBeVisible();
   await expect(main.getByTestId('thread-row')).toHaveCount(1);
 });
+
+test.describe('on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test('Discuss opens on the latest thread, with its messages and message box, and Back shows the list', async ({ page }) => {
+    await installMockBackend(page);
+    await page.route(`${BACKEND}/api/agents/agents`, (r) => r.fulfill({ json: AGENTS }));
+    await page.route(`${BACKEND}/api/agents/threads`, (r) => r.fulfill({ json: [summary(THREAD)] }));
+    await page.route(`${BACKEND}/api/agents/threads/th-1`, (r) => r.fulfill({ json: THREAD }));
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Toggle Sidebar' }).first().click();
+    await openFeature(page, 'Discuss');
+    const main = page.getByRole('main');
+
+    const view = main.getByTestId('thread-view');
+    await expect(view.getByRole('heading', { name: 'Ordering dinner in Madrid' })).toBeVisible();
+    await expect(view.getByTestId('message')).toHaveCount(2);
+    await expect(view.getByLabel('Message')).toBeVisible();
+    await expect(view.getByRole('button', { name: 'Maya next' })).toBeVisible();
+
+    await view.getByRole('button', { name: 'Back to threads' }).click();
+    await expect(main.getByTestId('thread-row')).toBeVisible();
+    await expect(main.getByTestId('agent-face')).toHaveText(['Maya', 'Lucía']);
+  });
+});

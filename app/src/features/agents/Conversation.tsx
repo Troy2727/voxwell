@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { Bot, ChevronRight, MessagesSquare, Mic, Radio, Send, Square, Trash2, Wrench } from 'lucide-react';
-import { sendJson } from '@/api';
+import { api, sendJson } from '@/api';
 import { EmptyState, ErrorAlert, Field, message, Muted } from '@/components/page';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -141,6 +141,35 @@ export default function Conversation({ agent, voice, photo, onTalkWith }: {
   const lastLanguage = last && [agent.language, ...follows].includes(last) ? last : agent.language;
   const history = () => messages.filter((m) => !m.failed && m.content).slice(-HISTORY).map(({ role, content }) => ({ role, content }));
   const add = (...items: Omit<Message, 'id'>[]) => setMessages((list) => [...list, ...items.map((m) => ({ ...m, id: nextId.current++ }))]);
+
+  // The chat is kept on the computer: loaded when the agent opens, saved a moment after it changes and when you leave.
+  const chatUrl = `/api/agents/agents/${agent.id}/conversation`;
+  const loaded = useRef(false);
+  const unsaved = useRef<object[] | null>(null);
+  const saveNow = () => {
+    if (!unsaved.current) return;
+    void sendJson(chatUrl, 'PUT', { messages: unsaved.current }).catch(() => {});
+    unsaved.current = null;
+  };
+  useEffect(() => {
+    api<{ messages: Omit<Message, 'id'>[] }>(chatUrl)
+      .then((saved) => setMessages((now) => (now.length ? now : saved.messages.map((m) => ({ ...m, id: nextId.current++ })))))
+      .catch(() => {}) // a computer whose Voxwell doesn't keep chats yet: start empty
+      .finally(() => {
+        loaded.current = true;
+      });
+    return saveNow;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per agent (the component is keyed by it)
+  }, []);
+  useEffect(() => {
+    if (!loaded.current) return;
+    unsaved.current = messages
+      .filter((m) => !m.failed && m.content)
+      .map(({ role, content, mood, language, warning, interrupted }) => ({ role, content, mood, language, warning, interrupted }));
+    const timer = window.setTimeout(saveNow, 800);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- saveNow only reads refs
+  }, [messages]);
 
   // Replies play in order; the microphone sends silence meanwhile, so the agent does not hear itself.
   const playNext = () => {
@@ -366,8 +395,9 @@ export default function Conversation({ agent, voice, photo, onTalkWith }: {
           </p>
         </div>
         {onTalkWith && (
-          <Button variant="ghost" size="sm" onClick={onTalkWith} disabled={active || sending}>
-            <MessagesSquare /> Talk with another agent
+          <Button variant="ghost" size="sm" aria-label="Talk with another agent" onClick={onTalkWith} disabled={active || sending}>
+            {/* On a phone only the icon, so the title keeps its room. */}
+            <MessagesSquare /> <span className="hidden sm:inline">Talk with another agent</span>
           </Button>
         )}
         {messages.length > 0 && (
@@ -465,7 +495,6 @@ export default function Conversation({ agent, voice, photo, onTalkWith }: {
 
       <div className="flex flex-wrap items-center gap-2">
         <Button
-          variant="outline"
           className={cn('rounded-full', mode === 'hold' && liveButton)}
           disabled={sending || muted || mode === 'live' || live.status === 'finishing'}
           onPointerDown={() => void pressTalk()}

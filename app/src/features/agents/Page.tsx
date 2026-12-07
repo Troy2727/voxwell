@@ -96,7 +96,7 @@ export default function Page() {
                   />
                 </label>
               </div>
-              <ul className="flex max-h-44 min-h-0 flex-col gap-0.5 overflow-y-auto px-2 pb-3 md:max-h-none md:flex-1">
+              <ul className="flex min-h-0 flex-col gap-0.5 overflow-y-auto px-2 pb-3 md:flex-1">
                 {shown.map((a) => {
                   const on = a.id === selected && editing === null;
                   return (

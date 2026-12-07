@@ -444,6 +444,35 @@ test.describe('errors the user can see', () => {
       expect(local).toEqual([]);
     });
 
+    test('when Safari blocks website storage, the address saved on Home still reaches every page', async ({ page }) => {
+      const PRIVATE = 'https://desktop-1.tail123.ts.net';
+      const json = (body: unknown) => ({ status: 200, headers: { 'Access-Control-Allow-Origin': '*' }, contentType: 'application/json', body: JSON.stringify(body) });
+      const preset = (id: string, name: string) => ({ id, name, category: 'Narration', gender: 'Female', description: `${name}.`, sample: 'Hi.', ready: false, audio_url: null });
+      // "Block All Cookies" on an iPhone: touching localStorage throws.
+      await page.addInitScript(() =>
+        Object.defineProperty(window, 'localStorage', {
+          get() {
+            throw new DOMException('The operation is insecure.', 'SecurityError');
+          },
+        }),
+      );
+      await page.route(`${BACKEND}/**`, (route) => route.abort('connectionrefused'));
+      await page.route(`${PRIVATE}/**`, (route) => {
+        const path = new URL(route.request().url()).pathname;
+        if (path === '/api/health') return route.fulfill(json({ status: 'ok' }));
+        if (path === '/api/gallery/presets') return route.fulfill(json([preset('calm', 'Calm Narrator'), preset('bright', 'Bright Storyteller')]));
+        return route.fulfill(json([]));
+      });
+      await page.goto('/');
+      const main = page.getByRole('main');
+      await main.getByLabel("Your computer's private address").fill('desktop-1.tail123.ts.net');
+      await main.getByRole('button', { name: 'Save address' }).click();
+      await expect(main.getByText('desktop-1.tail123.ts.net')).toBeVisible();
+      await page.getByRole('button', { name: 'Toggle Sidebar' }).first().click();
+      await openFeature(page, 'Gallery');
+      await expect(main.getByText('Calm Narrator', { exact: true })).toBeVisible();
+    });
+
     test('with a saved address the computer does not answer: Home says so, not that phones are unsupported', async ({ page }) => {
       await page.addInitScript(() => localStorage.setItem('voxwell.phone.address', JSON.stringify('https://desktop-1.tail123.ts.net')));
       await page.route('https://desktop-1.tail123.ts.net/**', (route) => route.abort('connectionrefused'));
