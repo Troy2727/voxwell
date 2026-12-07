@@ -1,9 +1,17 @@
 import { useState } from 'react';
 
-/** The saved value for `key`, or null if there is none or storage is blocked or holds something unreadable. */
+// What was saved during this visit, for when the browser blocks storage (Safari with "Block All Cookies").
+const unsaved = new Map<string, unknown>();
+
+/** The saved value for `key`, or null if there is none or storage holds something unreadable. */
 export function readSaved(key: string): unknown {
+  let raw: string | null;
   try {
-    const raw = localStorage.getItem(key);
+    raw = localStorage.getItem(key);
+  } catch {
+    return unsaved.get(key) ?? null;
+  }
+  try {
     return raw === null ? null : JSON.parse(raw);
   } catch {
     return null;
@@ -14,7 +22,8 @@ export function writeSaved(key: string, value: unknown) {
   try {
     localStorage.setItem(key, JSON.stringify(value));
   } catch {
-    /* storage can be blocked; the value still holds until the page closes */
+    // Storage is blocked: the value still holds on every page until this one closes.
+    unsaved.set(key, value);
   }
 }
 
