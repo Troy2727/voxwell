@@ -203,6 +203,10 @@ def test_write_lyrics_with_the_local_model(monkeypatch):
     assert "Spanish" in seen[0] and "a city pop song" in seen[0]
 
 
+def test_lyrics_tags_may_end_in_spaces():
+    assert lyrics.clean("[Verse 1]  \nOpen road  \n\n[Chorus] \nSing along") == "[Verse 1]\nOpen road\n\n[Chorus]\nSing along"
+
+
 def test_lyrics_without_sections_are_refused():
     with pytest.raises(lyrics.LyricsError):
         lyrics.clean("I am just a chatty reply.")

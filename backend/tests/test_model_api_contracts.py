@@ -380,3 +380,15 @@ def test_chatterbox_models_have_the_parts_free_the_gpu_moves():
         params = set(inspect.signature(getattr(module, cls).__init__).parameters)
         assert {"t3", "s3gen", "ve", "conds", "device"} <= params, name
         assert callable(getattr(module.Conditionals, "to", None)), name
+
+
+def test_chat_templates_receive_thinking_off():
+    """Qwen3's template thinks aloud unless enable_thinking=False reaches it through apply_chat_template."""
+    from tokenizers import Tokenizer, models
+    from transformers import PreTrainedTokenizerFast
+
+    from voxwell.features.tools import direction
+
+    tok = PreTrainedTokenizerFast(tokenizer_object=Tokenizer(models.WordLevel({"[UNK]": 0}, unk_token="[UNK]")))
+    tok.chat_template = "thinking {{ enable_thinking }}{% for m in messages %} {{ m.content }}{% endfor %}"
+    assert direction.chat_prompt(tok, [{"role": "user", "content": "hi"}]) == "thinking False hi"

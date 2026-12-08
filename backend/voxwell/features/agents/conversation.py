@@ -1,6 +1,6 @@
 """One agent turn: the local language model, its tool calls and the spoken reply.
 
-The model is the one AI direction loads (Qwen2.5-1.5B-Instruct, Apache-2.0). The enabled tools go
+The model is the one AI direction loads (Qwen3-1.7B, Apache-2.0). The enabled tools go
 to its chat template as function definitions, the format it was trained on; it calls one with
 <tool_call>{"name": ..., "arguments": {...}}</tool_call> and the result comes back as a tool message.
 """
@@ -41,7 +41,7 @@ def _chat(messages: list[dict], tools: list[dict] | None = None) -> str:
     from voxwell.features.tools import direction
 
     model, tokenizer = direction._load()
-    prompt = tokenizer.apply_chat_template(messages, tools=tools, tokenize=False, add_generation_prompt=True)
+    prompt = direction.chat_prompt(tokenizer, messages, tools)
     inputs = tokenizer(prompt, return_tensors="pt").to(model.device)
     with direction._lock, torch.inference_mode():
         out = model.generate(**inputs, max_new_tokens=MAX_REPLY_TOKENS, do_sample=False, pad_token_id=tokenizer.eos_token_id)
@@ -205,7 +205,7 @@ def _stream_chat(messages: list[dict], tools: list[dict] | None = None, cancelle
     from voxwell.features.tools import direction
 
     model, tokenizer = direction._load()
-    prompt = tokenizer.apply_chat_template(messages, tools=tools, tokenize=False, add_generation_prompt=True)
+    prompt = direction.chat_prompt(tokenizer, messages, tools)
     inputs = tokenizer(prompt, return_tensors="pt").to(model.device)
     streamer = TextIteratorStreamer(tokenizer, skip_prompt=True, skip_special_tokens=True)
     stop = threading.Event()

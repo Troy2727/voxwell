@@ -2,7 +2,7 @@
 transcript. The text is split on paragraph, then sentence, boundaries into chunks that fit the model;
 each chunk is edited on its own, and a chunk the model fails on is kept as it was.
 
-The model is the one AI direction uses (Qwen2.5 Instruct, Apache-2.0); see ../tools/LICENSES.md.
+The model is the one AI direction uses (Qwen3-1.7B, Apache-2.0); see ../tools/LICENSES.md.
 """
 
 import re

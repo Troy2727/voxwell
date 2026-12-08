@@ -9,7 +9,7 @@ Mark every section with a tag on its own line: [Verse 1], [Pre-Chorus], [Chorus]
 Use about 4 short lines per section and repeat the chorus. Reply with the lyrics only: no title, no notes."""
 
 MAX_NEW_TOKENS = 400
-_TAG = re.compile(r"^\[[^\]\n]{1,30}\]$", re.M)
+_TAG = re.compile(r"^\[[^\]\n]{1,30}\][ \t]*$", re.M)  # Qwen3 ends some lines with spaces
 
 
 class LyricsError(ValueError):
