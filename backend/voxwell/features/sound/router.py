@@ -12,7 +12,7 @@ from voxwell.features.sound import engine, history, token
 router = APIRouter(tags=["sound"])
 
 MAX_PROMPT = 500
-DEFAULT_STEPS = 100
+DEFAULT_STEPS = 50
 
 
 class GenerateRequest(BaseModel):

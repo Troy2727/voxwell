@@ -74,7 +74,7 @@ def test_generate_passes_the_token_and_never_returns_it(fake_engine):
     r = client.post("/api/sound/generate", json={"prompt": "  rain on a roof ", "duration": 5, "seed": 42})
     assert r.status_code == 200 and SECRET not in r.text
     item = r.json()
-    assert (item["prompt"], item["duration"], item["seed"], item["steps"]) == ("rain on a roof", 5, 42, 100)
+    assert (item["prompt"], item["duration"], item["seed"], item["steps"]) == ("rain on a roof", 5, 42, 50)
     assert fake_engine[0]["token"] == SECRET
     assert SECRET not in client.get("/api/sound/history").text
 

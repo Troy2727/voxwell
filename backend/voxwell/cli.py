@@ -561,7 +561,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("prompt", help='e.g. "rain on a tin roof, distant thunder"')
     p.add_argument("-d", "--duration", type=float, default=10, help="seconds, 1 to 30 (default 10)")
     p.add_argument("--seed", type=int, help="repeat a previous result by reusing its seed")
-    p.add_argument("--steps", type=int, default=100, help="quality steps, 10 to 250 (default 100; fewer is faster)")
+    p.add_argument("--steps", type=int, default=50, help="quality steps, 10 to 250 (default 50; fewer is faster)")
     p.add_argument("-o", "--output", help="WAV file or folder (default: ./sound-<time>.wav)")
     p.set_defaults(run=cmd_sound)
     p = sub.add_parser("music", parents=[common], help="make a song or instrumental from a description and lyrics (WAV)")

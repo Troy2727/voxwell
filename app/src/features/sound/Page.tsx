@@ -156,7 +156,7 @@ function GenerateSection({ status, onDone }: { status: Status | null; onDone: (s
   const [prompt, setPrompt] = useState('');
   const [duration, setDuration] = useState(10);
   const [seed, setSeed] = useState('');
-  const [steps, setSteps] = useState(100);
+  const [steps, setSteps] = useState(50);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [latest, setLatest] = useState<Sound | null>(null);
