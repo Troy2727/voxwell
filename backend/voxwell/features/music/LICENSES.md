@@ -2,7 +2,7 @@
 
 | Component | Link | Code license | Weights license |
 |---|---|---|---|
-| ACE-Step 1.5 (turbo DiT, VAE and Qwen3-Embedding-0.6B text encoder from `ACE-Step/Ace-Step1.5`) | https://github.com/ACE-Step/ACE-Step-1.5 , https://huggingface.co/ACE-Step/Ace-Step1.5 | MIT | MIT (model card `license: mit`; the card states generated music may be used commercially) |
+| ACE-Step 1.5 (turbo DiT, VAE and Qwen3-Embedding-0.6B text encoder from `ACE-Music/Ace-Step1.5`) | https://github.com/ACE-Music/ACE-Step-1.5 , https://huggingface.co/ACE-Music/Ace-Step1.5 | MIT | MIT (model card `license: mit`; the card states generated music may be used commercially) |
 | Qwen2.5-1.5B-Instruct ("Write with AI" lyrics; shared with AI direction) | https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct | Apache-2.0 (transformers) | Apache-2.0 |
 | HTDemucs ("Split vocals"; the Tools voice isolation model) | see `../tools/LICENSES.md` | MIT | MIT |
 
