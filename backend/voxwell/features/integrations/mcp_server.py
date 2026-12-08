@@ -296,7 +296,7 @@ def speak(args: dict) -> str:
 
 def generate_sound(args: dict) -> str:
     return _run(cli.cmd_sound, prompt=_required(args, "prompt"), duration=float(args.get("duration") or 10),
-                seed=args.get("seed"), steps=100, output=args.get("output_path") or _default_folder())
+                seed=args.get("seed"), steps=50, output=args.get("output_path") or _default_folder())
 
 
 def make_music(args: dict) -> str:
