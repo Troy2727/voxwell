@@ -376,7 +376,7 @@ Every model runs locally. Its license is recorded in its feature's `backend/voxw
 | [faster-whisper](https://github.com/SYSTRAN/faster-whisper) (Whisper small) | Dictation, transcription | MIT |
 | [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) with pyannote segmentation and 3D-Speaker | Speaker labels | Apache-2.0, MIT |
 | [M2M100 418M](https://huggingface.co/facebook/m2m100_418M) | Translation | MIT |
-| [Qwen2.5-1.5B-Instruct](https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct) | AI direction, transcript clean-up, voice agents | Apache-2.0 |
+| [Qwen3-1.7B](https://huggingface.co/Qwen/Qwen3-1.7B) | AI direction, transcript clean-up, voice agents | Apache-2.0 |
 | HTDemucs | Voice isolation | MIT |
 | [Stable Audio Open 1.0](https://huggingface.co/stabilityai/stable-audio-open-1.0) | Sound effects | Stability AI Community License |
 | [ACE-Step 1.5](https://github.com/ACE-Music/ACE-Step-1.5) | Music (in its own environment; see `features/music/LICENSES.md`) | MIT |

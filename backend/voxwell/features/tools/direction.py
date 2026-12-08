@@ -1,5 +1,5 @@
 """AI direction (a Tools tab): a small local language model turns a director's note ("whisper it, sad and
-slow") into speech settings. The model (Qwen2.5 Instruct, Apache-2.0) is downloaded on first use."""
+slow") into speech settings. The model (Qwen3-1.7B, Apache-2.0) is downloaded on first use."""
 
 import json
 import os
@@ -7,7 +7,7 @@ import re
 import threading
 from dataclasses import dataclass
 
-DEFAULT_MODEL = "Qwen/Qwen2.5-1.5B-Instruct"
+DEFAULT_MODEL = "Qwen/Qwen3-1.7B"
 PACES = ("slow", "normal", "fast")
 
 SYSTEM_PROMPT = """You are a voice director. Turn the user's note about how a line should be spoken into settings.
@@ -81,14 +81,27 @@ def _load():
     with _lock:
         if _model is None:
             import torch
-            from transformers import AutoModelForCausalLM, AutoTokenizer
+            from transformers import AutoModelForCausalLM, AutoTokenizer, PretrainedConfig
 
             name = os.environ.get("VOXWELL_LLM_MODEL", DEFAULT_MODEL)
             device = _device()
             _tokenizer = AutoTokenizer.from_pretrained(name)
             dtype = torch.float16 if device == "cuda" else torch.float32
-            _model = AutoModelForCausalLM.from_pretrained(name, torch_dtype=dtype).to(device).eval()
+            raw, _ = PretrainedConfig.get_config_dict(name)
+            if raw.get("model_type") == "qwen3":  # newer than Voxwell's transformers; see qwen3.py
+                from voxwell.features.tools import qwen3
+
+                model = qwen3.Qwen3ForCausalLM.from_pretrained(name, config=qwen3.config_from(raw), torch_dtype=dtype)
+            else:
+                model = AutoModelForCausalLM.from_pretrained(name, torch_dtype=dtype)
+            _model = model.to(device).eval()
         return _model, _tokenizer
+
+
+def chat_prompt(tokenizer, messages: list[dict], tools: list[dict] | None = None) -> str:
+    """The chat as the model's prompt. Thinking is off: Qwen3 would otherwise reason at length before
+    every answer (chat templates without that switch ignore it)."""
+    return tokenizer.apply_chat_template(messages, tools=tools, tokenize=False, add_generation_prompt=True, enable_thinking=False)
 
 
 def complete(system: str, user: str, max_new_tokens: int = 80) -> str:
@@ -97,7 +110,7 @@ def complete(system: str, user: str, max_new_tokens: int = 80) -> str:
 
     model, tokenizer = _load()
     messages = [{"role": "system", "content": system}, {"role": "user", "content": user}]
-    prompt = tokenizer.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
+    prompt = chat_prompt(tokenizer, messages)
     inputs = tokenizer(prompt, return_tensors="pt").to(model.device)
     with _lock, torch.inference_mode():
         out = model.generate(**inputs, max_new_tokens=max_new_tokens, do_sample=False, pad_token_id=tokenizer.eos_token_id)
