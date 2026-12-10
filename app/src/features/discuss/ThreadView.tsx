@@ -253,7 +253,7 @@ export default function ThreadView({ threadId, agents, photoOf, onBack, onChange
         {replies.length > 0 && (
           <div data-testid="suggested-replies" role="group" aria-label="Suggested replies" className="flex flex-wrap gap-2 pl-13">
             {replies.map((s) => (
-              <Button key={s} type="button" variant="outline" size="sm" className="max-w-full rounded-full" onClick={() => void send(s)}>
+              <Button key={s} type="button" variant="outline" size="sm" className="border-primary/80 dark:border-primary/50 max-w-full rounded-full" onClick={() => void send(s)}>
                 <Sparkles /> <span className="truncate">{s}</span>
               </Button>
             ))}
