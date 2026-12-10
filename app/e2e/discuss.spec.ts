@@ -74,6 +74,52 @@ test('a thread shows each agent in its own color, and both answer your message i
   expect(replied.at(-1)).toBe('ag-1');
 });
 
+test("suggested replies under the agent's newest message send in one tap; @Name asks only that agent", async ({ page }) => {
+  await installMockBackend(page);
+  const thread = structuredClone(THREAD);
+  const replied: string[] = [];
+  const asked: (string | undefined)[] = [];
+  await page.route(`${BACKEND}/api/agents/agents`, (r) => r.fulfill({ json: AGENTS }));
+  await page.route(`${BACKEND}/api/agents/threads`, (r) => r.fulfill({ json: [summary(thread)] }));
+  await page.route(`${BACKEND}/api/agents/threads/th-1`, (r) => r.fulfill({ json: thread }));
+  await page.route(`${BACKEND}/api/agents/threads/th-1/suggestions`, (r) => {
+    const after = thread.messages.at(-1)!;
+    asked.push(after.id);
+    const lines = after.id === 'm2' ? ['How do I say thanks?', 'Tell me more', '@Maya, what do you think?'] : ['And the tip?'];
+    return r.fulfill({ json: { after: after.id, suggestions: after.author === 'you' ? [] : lines } });
+  });
+  await page.route(`${BACKEND}/api/agents/threads/th-1/messages`, (r) => {
+    const m = { id: 'm3', author: 'you', text: r.request().postDataJSON().text, at: at(0) };
+    thread.messages.push(m);
+    return r.fulfill({ json: m });
+  });
+  await page.route(`${BACKEND}/api/agents/threads/th-1/reply`, (r) => {
+    const { agent } = r.request().postDataJSON();
+    replied.push(agent);
+    const m = { id: `r${replied.length}`, author: agent, text: 'Ask the waiter what is good today.', at: at(0) };
+    thread.messages.push(m);
+    return r.fulfill({ json: { message: m } });
+  });
+  await page.goto('/');
+  await openFeature(page, 'Discuss');
+  const view = page.getByRole('main').getByTestId('thread-view');
+  const chips = view.getByRole('group', { name: 'Suggested replies' });
+  await expect(chips.getByRole('button')).toHaveText(['How do I say thanks?', 'Tell me more', '@Maya, what do you think?']);
+
+  // What you were typing stays in the box; the chip's line is sent and only Maya answers.
+  await view.getByLabel('Message').fill('half a thought');
+  await chips.getByRole('button', { name: '@Maya, what do you think?' }).click();
+  const messages = view.getByTestId('message');
+  await expect(messages).toHaveCount(4);
+  await expect(messages.nth(2)).toHaveText('@Maya, what do you think?');
+  await expect(messages.nth(3)).toHaveText('Ask the waiter what is good today.');
+  expect(replied).toEqual(['ag-1']);
+  await expect(view.getByLabel('Message')).toHaveValue('half a thought');
+  // New suggestions for Maya's reply replace the old ones.
+  await expect(chips.getByRole('button')).toHaveText(['And the tip?']);
+  expect(asked).toEqual(['m2', 'r1']);
+});
+
 test('every agent is in the left panel; tapping one with no thread starts one with it', async ({ page }) => {
   await installMockBackend(page);
   let created: unknown = null;

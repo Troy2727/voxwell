@@ -16,12 +16,19 @@ export interface ThreadSummary {
   last: ThreadMessage | null;
 }
 
+/** Short replies you could send after an agent's message (`after`, its id). */
+export interface Suggestions {
+  after: string | null;
+  suggestions: string[];
+}
+
 export interface Thread {
   id: string;
   title: string;
   agents: string[];
   created_at: string;
   messages: ThreadMessage[];
+  suggestions?: Suggestions;
 }
 
 export const YOU = 'you';
