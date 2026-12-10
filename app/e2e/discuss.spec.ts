@@ -130,3 +130,21 @@ test.describe('on a phone', () => {
     await expect(main.getByTestId('agent-face')).toHaveText(['Maya', 'Lucía']);
   });
 });
+
+test.describe('on a tablet with the menu open', () => {
+  test.use({ viewport: { width: 768, height: 860 } });
+
+  test('the card is too narrow for two columns, so the thread gets all of it and Back shows the list', async ({ page }) => {
+    await installMockBackend(page);
+    await page.route(`${BACKEND}/api/agents/agents`, (r) => r.fulfill({ json: AGENTS }));
+    await page.route(`${BACKEND}/api/agents/threads`, (r) => r.fulfill({ json: [summary(THREAD)] }));
+    await page.route(`${BACKEND}/api/agents/threads/th-1`, (r) => r.fulfill({ json: THREAD }));
+    await page.goto('/');
+    await openFeature(page, 'Discuss');
+    const view = page.getByRole('main').getByTestId('thread-view');
+    await expect(view.getByTestId('message')).toHaveCount(2);
+    expect(await view.evaluate((el) => el.clientWidth)).toBeGreaterThan(400);
+    await view.getByRole('button', { name: 'Back to threads' }).click();
+    await expect(page.getByRole('main').getByTestId('thread-row')).toBeVisible();
+  });
+});

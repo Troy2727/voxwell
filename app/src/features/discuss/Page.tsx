@@ -89,8 +89,8 @@ export default function Page() {
             </EmptyState>
           </Section>
         ) : (
-          <div className="bg-card/40 grid h-[calc(100dvh-12rem)] min-h-[460px] grid-cols-1 overflow-hidden rounded-2xl border shadow-xl shadow-black/20 md:min-h-[520px] md:grid-cols-[320px_1fr]">
-            <nav aria-label="Threads" className={cn('bg-sidebar min-h-0 flex-col md:flex md:border-r', open ? 'hidden' : 'flex')}>
+          <div className="bg-card/40 grid h-[calc(100dvh-12rem)] min-h-[460px] grid-cols-1 overflow-hidden rounded-2xl border shadow-xl shadow-black/20 md:min-h-[520px] @2xl:grid-cols-[320px_1fr]">
+            <nav aria-label="Threads" className={cn('bg-sidebar min-h-0 flex-col @2xl:flex @2xl:border-r', open ? 'hidden' : 'flex')}>
               <div className="p-3">
                 <label className="bg-background/60 text-muted-foreground focus-within:ring-ring/50 flex h-9 items-center gap-2 rounded-xl border px-3 transition focus-within:ring-2">
                   <Search className="size-4 shrink-0" aria-hidden />
@@ -168,7 +168,7 @@ export default function Page() {
                 {threads.length > 0 && shown.length === 0 && <li className="text-muted-foreground px-3 py-2 text-sm">No threads match.</li>}
               </ul>
             </nav>
-            <div className={cn('min-h-0 min-w-0 flex-col md:flex', open ? 'flex' : 'hidden')}>
+            <div className={cn('min-h-0 min-w-0 flex-col @2xl:flex', open ? 'flex' : 'hidden')}>
               {creating ? (
                 <NewThread key={starter ?? ''} agents={agents} first={starter} photoOf={photoOf} onCreated={created} onCancel={() => setCreating(false)} />
               ) : selected ? (
