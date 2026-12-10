@@ -458,14 +458,17 @@ def test_discuss_suggested_replies(llm, monkeypatch):
     client.post(f"{url}/messages", json={"text": "How do I ask for the bill?"})
     assert client.post(f"{url}/suggestions").json()["suggestions"] == []
 
-    # The model's lines lose their numbering, quotes and "You:"; a too-long line is dropped.
-    # In a group thread the last suggestion asks another agent.
-    llm.replies = ["Say «La cuenta, por favor».", '<think>hmm</think>1. How do I say thanks?\n- "What about the tip?"\nYou: Say it slower\n' + "x" * 90]
+    # The model's lines lose their numbering, quotes and "You:". Dropped: a too-long line, another
+    # speaker's line ("Lucía: ...") and one that repeats the agent. In a group thread the last one asks another agent.
+    llm.replies = [
+        "Say «La cuenta, por favor».",
+        '<think>hmm</think>Lucía: ¡La cuenta!\nSay la cuenta, por favor\n1. How do I say thanks?\n- "What about the tip?"\nYou: Say it slower\n' + "x" * 90,
+    ]
     reply = client.post(f"{url}/reply", json={"agent": maya["id"]}).json()["message"]
     out = client.post(f"{url}/suggestions").json()
     assert out == {"after": reply["id"], "suggestions": ["How do I say thanks?", "What about the tip?", "@Lucía, what do you think?"]}
     # The model read the chat with names in front, in a chat of its own without tools.
-    assert llm.seen[-1][-1]["content"].endswith("You: How do I ask for the bill?\nMaya: Say «La cuenta, por favor».")
+    assert "You: How do I ask for the bill?\nMaya: Say «La cuenta, por favor»." in llm.seen[-1][-1]["content"]
     assert llm.offered[-1] is None
     # Saved with the thread: asking again doesn't run the model.
     asked = len(llm.seen)

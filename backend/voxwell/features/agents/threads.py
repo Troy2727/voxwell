@@ -101,30 +101,47 @@ def add(thread_id: str, author: str, text: str) -> dict:
     return message
 
 
-def parse_suggestions(text: str) -> list[str]:
-    """The model's suggested replies, one per line, without numbering, quotes or a "You:" in front."""
+def parse_suggestions(text: str, others: list[str] = ()) -> list[str]:
+    """The model's suggested replies, one per line, without numbering, quotes or a "You:" in front.
+
+    A line that starts with another speaker's name ("Lucía: ...") is that speaker talking, not you: dropped.
+    """
     text = re.sub(r"<think>.*?(</think>|$)", "", text, flags=re.S)
+    someone_else = re.compile(rf"^(?:{'|'.join(re.escape(n) for n in others)})\s*:", re.I) if others else None
     lines = []
     for line in text.splitlines():
         line = re.sub(r"^\s*(?:[-*•]|\d+[.)])\s*", "", line).strip()
+        if someone_else and someone_else.match(line):
+            continue
         line = re.sub(r"^You\s*:\s*", "", line, flags=re.I).strip().strip('"“”\'').strip()
         if line and len(line) <= MAX_SUGGESTION and line.lower() not in (seen.lower() for seen in lines):
             lines.append(line)
     return lines
 
 
+def echoes(line: str, said: str) -> bool:
+    """The line mostly repeats what was just said: 80% or more of its words are in it."""
+    words = re.findall(r"\w+", line.lower())
+    heard = set(re.findall(r"\w+", said.lower()))
+    return bool(words) and sum(w in heard for w in words) >= 0.8 * len(words)
+
+
 def _suggest_with_model(thread: dict, names: dict[str, str]) -> str:
     recent = thread["messages"][-SUGGESTION_CONTEXT:]
     transcript = "\n".join(f"{'You' if m['author'] == YOU else names.get(m['author'], 'Someone')}: {m['text']}" for m in recent)
+    # A small model tends to restate the agent's advice: say whose side the lines are on, and show an example.
     return conversation._chat(
         [
             {
                 "role": "system",
-                "content": "You suggest what the user, called You, could say next in a chat. Write 3 short replies You could send, "
-                "each under 10 words, one per line, with no numbering, quotes or names in front. "
-                "Write them in the language You has been writing in.",
+                "content": "You write quick replies for a chat app. Suggest 3 short things the user, called You, could say next "
+                "to keep the chat going: a follow-up question, a reaction or a request. Write from You's side, to the others; "
+                "never repeat or rephrase what they said. Each under 10 words, one per line, with no numbering, quotes or "
+                "names in front, in the language You writes in.\n\n"
+                "Example. If Maya explained how to order a coffee, good lines are:\n"
+                "How do I say that in Spanish?\nWhat if they don't understand me?\nCan we practice it now?",
             },
-            {"role": "user", "content": f'The chat, about "{thread["title"]}":\n{transcript}'},
+            {"role": "user", "content": f'The chat, about "{thread["title"]}":\n{transcript}\n\nThree short things You could say next:'},
         ]
     )
 
@@ -147,7 +164,8 @@ def suggestions(thread_id: str) -> dict:
     others = [names[a] for a in thread["agents"] if a != last["author"] and a in names]
     asks = [f"@{others[0]}, what do you think?"] if others else []
     try:
-        written = parse_suggestions(_suggest_with_model(thread, names))
+        written = parse_suggestions(_suggest_with_model(thread, names), [names[a] for a in thread["agents"] if a in names])
+        written = [w for w in written if not echoes(w, last["text"])]
     except Exception:
         log.exception("Could not suggest replies in a Discuss thread")
         written = []
