@@ -449,6 +449,44 @@ def test_discuss_thread_where_you_and_two_agents_talk(llm):
     assert client.get("/api/agents/threads").json() == []
 
 
+def test_discuss_suggested_replies(llm, monkeypatch):
+    maya, lucia = make_agent(name="Maya", tools=[]), make_agent(name="Lucía", tools=[])
+    thread = client.post("/api/agents/threads", json={"title": "Dinner in Madrid", "agents": [maya["id"], lucia["id"]]}).json()
+    url = f"/api/agents/threads/{thread['id']}"
+    # Nothing to suggest in an empty thread, or after your own message.
+    assert client.post(f"{url}/suggestions").json() == {"after": None, "suggestions": []}
+    client.post(f"{url}/messages", json={"text": "How do I ask for the bill?"})
+    assert client.post(f"{url}/suggestions").json()["suggestions"] == []
+
+    # The model's lines lose their numbering, quotes and "You:"; a too-long line is dropped.
+    # In a group thread the last suggestion asks another agent.
+    llm.replies = ["Say «La cuenta, por favor».", '<think>hmm</think>1. How do I say thanks?\n- "What about the tip?"\nYou: Say it slower\n' + "x" * 90]
+    reply = client.post(f"{url}/reply", json={"agent": maya["id"]}).json()["message"]
+    out = client.post(f"{url}/suggestions").json()
+    assert out == {"after": reply["id"], "suggestions": ["How do I say thanks?", "What about the tip?", "@Lucía, what do you think?"]}
+    # The model read the chat with names in front, in a chat of its own without tools.
+    assert llm.seen[-1][-1]["content"].endswith("You: How do I ask for the bill?\nMaya: Say «La cuenta, por favor».")
+    assert llm.offered[-1] is None
+    # Saved with the thread: asking again doesn't run the model.
+    asked = len(llm.seen)
+    assert client.post(f"{url}/suggestions").json() == out
+    assert len(llm.seen) == asked
+    assert client.get(url).json()["suggestions"] == out
+
+    # Alone with one agent and no model: the generic lines.
+    solo = client.post("/api/agents/threads", json={"title": "Practice", "agents": [maya["id"]]}).json()
+    solo_url = f"/api/agents/threads/{solo['id']}"
+    client.post(f"{solo_url}/messages", json={"text": "Hi"})
+    client.post(f"{solo_url}/reply", json={"agent": maya["id"]})
+
+    def broken(messages, tools=None):
+        raise RuntimeError("no model")
+
+    monkeypatch.setattr(conversation, "_chat", broken)
+    assert client.post(f"{solo_url}/suggestions").json()["suggestions"] == ["Tell me more", "Say it more simply"]
+    assert client.post("/api/agents/threads/0123456789ab/suggestions").status_code == 404
+
+
 def test_follow_languages_round_trip():
     agent = make_agent(follow_languages=["es"])
     assert client.get(f"/api/agents/agents/{agent['id']}").json()["follow_languages"] == ["es"]

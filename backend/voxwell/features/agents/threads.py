@@ -22,6 +22,10 @@ MAX_TITLE = 200
 MAX_AGENTS = 6
 MAX_TEXT = 4000
 MAX_MESSAGES = 500  # older messages are dropped past this
+MAX_SUGGESTIONS = 3
+MAX_SUGGESTION = 80  # characters; a longer line is not a quick reply
+SUGGESTION_CONTEXT = 8  # newest messages the model reads to suggest replies
+GENERIC_SUGGESTIONS = ["Tell me more", "Say it more simply"]
 
 
 def _now() -> str:
@@ -95,6 +99,64 @@ def add(thread_id: str, author: str, text: str) -> dict:
     thread["messages"] = (thread["messages"] + [message])[-MAX_MESSAGES:]
     _write(thread)
     return message
+
+
+def parse_suggestions(text: str) -> list[str]:
+    """The model's suggested replies, one per line, without numbering, quotes or a "You:" in front."""
+    text = re.sub(r"<think>.*?(</think>|$)", "", text, flags=re.S)
+    lines = []
+    for line in text.splitlines():
+        line = re.sub(r"^\s*(?:[-*•]|\d+[.)])\s*", "", line).strip()
+        line = re.sub(r"^You\s*:\s*", "", line, flags=re.I).strip().strip('"“”\'').strip()
+        if line and len(line) <= MAX_SUGGESTION and line.lower() not in (seen.lower() for seen in lines):
+            lines.append(line)
+    return lines
+
+
+def _suggest_with_model(thread: dict, names: dict[str, str]) -> str:
+    recent = thread["messages"][-SUGGESTION_CONTEXT:]
+    transcript = "\n".join(f"{'You' if m['author'] == YOU else names.get(m['author'], 'Someone')}: {m['text']}" for m in recent)
+    return conversation._chat(
+        [
+            {
+                "role": "system",
+                "content": "You suggest what the user, called You, could say next in a chat. Write 3 short replies You could send, "
+                "each under 10 words, one per line, with no numbering, quotes or names in front. "
+                "Write them in the language You has been writing in.",
+            },
+            {"role": "user", "content": f'The chat, about "{thread["title"]}":\n{transcript}'},
+        ]
+    )
+
+
+def suggestions(thread_id: str) -> dict:
+    """Up to 3 short replies you could send after the newest message, when an agent wrote it.
+
+    The model writes them; in a group thread the last one asks another agent ("@Lucía, what do you
+    think?"), so they can talk among themselves. Generic lines fill in when the model gives too few.
+    They are saved with the thread for the message they follow: {"after": message id, "suggestions"}.
+    """
+    thread = get(thread_id)
+    last = thread["messages"][-1] if thread["messages"] else None
+    if not last or last["author"] == YOU:
+        return {"after": last["id"] if last else None, "suggestions": []}
+    saved = thread.get("suggestions")
+    if saved and saved["after"] == last["id"]:
+        return saved
+    names = {a.id: a.name for a in store.list_agents()}
+    others = [names[a] for a in thread["agents"] if a != last["author"] and a in names]
+    asks = [f"@{others[0]}, what do you think?"] if others else []
+    try:
+        written = parse_suggestions(_suggest_with_model(thread, names))
+    except Exception:
+        log.exception("Could not suggest replies in a Discuss thread")
+        written = []
+    lines = (written + [g for g in GENERIC_SUGGESTIONS if g.lower() not in (w.lower() for w in written)])[: MAX_SUGGESTIONS - len(asks)]
+    out = {"after": last["id"], "suggestions": lines + asks}
+    thread = get(thread_id)  # read again: a message may have arrived while the model wrote
+    thread["suggestions"] = out
+    _write(thread)
+    return out
 
 
 def delete(thread_id: str) -> None:

@@ -210,6 +210,13 @@ def post_message(thread_id: str, body: ThreadMessage):
         raise HTTPException(422, str(exc))
 
 
+@router.post("/threads/{thread_id}/suggestions")
+def thread_suggestions(thread_id: str):
+    """Up to 3 short replies you could send after the newest message, when an agent wrote it."""
+    _thread(thread_id)
+    return threads.suggestions(thread_id)
+
+
 @router.post("/threads/{thread_id}/reply")
 def thread_reply(thread_id: str, body: ThreadReply):
     """One of the thread's agents answers it; its message is saved (and spoken with speak)."""

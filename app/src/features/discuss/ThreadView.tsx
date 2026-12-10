@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, ArrowUp, MessagesSquare, Trash2 } from 'lucide-react';
+import { ArrowLeft, ArrowUp, MessagesSquare, Sparkles, Trash2 } from 'lucide-react';
 import { api, sendJson } from '@/api';
 import { ConfirmButton } from '@/components/confirm-button';
 import { EmptyState, ErrorAlert, message } from '@/components/page';
@@ -8,7 +8,7 @@ import { Switch } from '@/components/ui/switch';
 import { cn } from '@/lib/utils';
 import AgentAvatar from '../agents/AgentAvatar';
 import type { Agent } from '../agents/types';
-import { type Thread, type ThreadMessage, YOU } from './types';
+import { type Suggestions, type Thread, type ThreadMessage, YOU } from './types';
 
 // Each agent's bubbles get their own color from Voxwell's palette, in the order they are in the thread
 // (yours stay the solid orange-to-gold of the buttons): the logo's navy, then that same orange-to-gold, then
@@ -50,7 +50,8 @@ export function whoAnswers(text: string, agents: Agent[]) {
 }
 
 /** One Discuss thread: the messages grouped by author with a divider per day, and the composer.
- *  After your message, the agents you @mention (or all of them) answer in turn, each hearing the others. */
+ *  After your message, the agents you @mention (or all of them) answer in turn, each hearing the others.
+ *  Under an agent's newest message, suggested replies send in one tap. */
 export default function ThreadView({ threadId, agents, photoOf, onBack, onChanged, onDeleted }: {
   threadId: string;
   /** Every saved agent; the thread's own are picked from these. */
@@ -66,16 +67,28 @@ export default function ThreadView({ threadId, agents, photoOf, onBack, onChange
   const [typing, setTyping] = useState<Agent | null>(null);
   const [aloud, setAloud] = useState(false);
   const [error, setError] = useState('');
+  const [suggested, setSuggested] = useState<Suggestions | null>(null);
   const bottom = useRef<HTMLDivElement>(null);
   const left = useRef(false);
   const audio = useRef<HTMLAudioElement | null>(null);
   const url = `/api/agents/threads/${threadId}`;
 
+  /** Asks for replies to suggest after the newest message. They are optional: a failure shows none. */
+  const suggest = (threadUrl: string) =>
+    sendJson<Suggestions>(`${threadUrl}/suggestions`, 'POST')
+      .then((s) => !left.current && setSuggested(s))
+      .catch(() => undefined);
+
   useEffect(() => {
     let current = true;
     setThread(null);
+    setSuggested(null);
     api<Thread>(url)
-      .then((t) => current && setThread(t))
+      .then((t) => {
+        if (!current) return;
+        setThread(t);
+        if (t.messages.length && t.messages.at(-1)?.author !== YOU) void suggest(url);
+      })
       .catch((e) => current && setError(message(e)));
     return () => {
       current = false;
@@ -83,7 +96,7 @@ export default function ThreadView({ threadId, agents, photoOf, onBack, onChange
   }, [url]);
   useEffect(() => {
     bottom.current?.parentElement?.scrollTo({ top: bottom.current.parentElement.scrollHeight }); // the list only, never the page
-  }, [thread?.messages.length, typing]);
+  }, [thread?.messages.length, typing, suggested]);
   // Leaving (another thread, another page) stops the replies and their sound.
   useEffect(() => {
     left.current = false; // set again after a remount (React's dev double mount)
@@ -122,6 +135,7 @@ export default function ThreadView({ threadId, agents, photoOf, onBack, onChange
         setTyping(null);
         await play(r.audio);
       }
+      if (!left.current) void suggest(url);
     } catch (e) {
       setError(message(e));
     } finally {
@@ -130,13 +144,14 @@ export default function ThreadView({ threadId, agents, photoOf, onBack, onChange
     }
   };
 
-  const send = async () => {
-    const text = draft.trim();
+  /** Sends the draft, or a suggested reply (the draft is kept then). */
+  const send = async (suggestion?: string) => {
+    const text = (suggestion ?? draft).trim();
     if (!text || busy) return;
     setError('');
     try {
       added(await sendJson<ThreadMessage>(`${url}/messages`, 'POST', { text }));
-      setDraft('');
+      if (suggestion === undefined) setDraft('');
     } catch (e) {
       setError(message(e));
       return;
@@ -154,6 +169,8 @@ export default function ThreadView({ threadId, agents, photoOf, onBack, onChange
   };
 
   const groups = groupMessages(thread?.messages ?? []);
+  const newest = thread?.messages.at(-1);
+  const replies = !busy && newest && newest.author !== YOU && suggested?.after === newest.id ? suggested.suggestions : [];
 
   return (
     <section data-testid="thread-view" aria-label={thread?.title ?? 'Thread'} className="flex min-h-0 flex-1 flex-col">
@@ -232,6 +249,15 @@ export default function ThreadView({ threadId, agents, photoOf, onBack, onChange
               </div>
             );
           })
+        )}
+        {replies.length > 0 && (
+          <div data-testid="suggested-replies" role="group" aria-label="Suggested replies" className="flex flex-wrap gap-2 pl-13">
+            {replies.map((s) => (
+              <Button key={s} type="button" variant="outline" size="sm" className="max-w-full rounded-full" onClick={() => void send(s)}>
+                <Sparkles /> <span className="truncate">{s}</span>
+              </Button>
+            ))}
+          </div>
         )}
         {typing && (
           <div data-testid="agent-typing" className="motion-safe:animate-in motion-safe:fade-in flex items-end gap-3">
