@@ -158,7 +158,7 @@ export default function ThreadView({ threadId, agents, photoOf, onBack, onChange
   return (
     <section data-testid="thread-view" aria-label={thread?.title ?? 'Thread'} className="flex min-h-0 flex-1 flex-col">
       <header className="bg-sidebar/40 flex items-center gap-3 border-b px-4 py-3 md:px-6">
-        <Button variant="ghost" size="icon" aria-label="Back to threads" onClick={onBack} className="-ml-1 md:hidden">
+        <Button variant="ghost" size="icon" aria-label="Back to threads" onClick={onBack} className="-ml-1 @2xl:hidden">
           <ArrowLeft />
         </Button>
         <span className="hidden shrink-0 sm:flex">
