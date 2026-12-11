@@ -8,6 +8,7 @@ import { Switch } from '@/components/ui/switch';
 import { cn } from '@/lib/utils';
 import AgentAvatar from '../agents/AgentAvatar';
 import type { Agent } from '../agents/types';
+import HeaderFaces from './HeaderFaces';
 import { type Suggestions, type Thread, type ThreadMessage, YOU } from './types';
 
 // Each agent's bubbles get their own color from Voxwell's palette, in the order they are in the thread
@@ -179,9 +180,7 @@ export default function ThreadView({ threadId, agents, photoOf, onBack, onChange
           <ArrowLeft />
         </Button>
         <span className="hidden shrink-0 sm:flex">
-          {members.slice(0, 4).map((a, i) => (
-            <AgentAvatar key={a.id} photo={photoOf(a.id)} className={cn('ring-background size-10', i > 0 && '-ml-3')} />
-          ))}
+          <HeaderFaces agents={members.slice(0, 4)} photoOf={photoOf} />
         </span>
         <div className="min-w-0 flex-1">
           <h2 className="font-heading truncate text-lg leading-tight font-semibold">{thread?.title ?? ' '}</h2>

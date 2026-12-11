@@ -120,6 +120,21 @@ test("suggested replies under the agent's newest message send in one tap; @Name 
   expect(asked).toEqual(['m2', 'r1']);
 });
 
+test("hovering an agent's face in the thread header says who it is and how to ask only them", async ({ page }) => {
+  await installMockBackend(page);
+  await page.route(`${BACKEND}/api/agents/agents`, (r) => r.fulfill({ json: AGENTS }));
+  await page.route(`${BACKEND}/api/agents/threads`, (r) => r.fulfill({ json: [summary(THREAD)] }));
+  await page.route(`${BACKEND}/api/agents/threads/th-1`, (r) => r.fulfill({ json: THREAD }));
+  await page.goto('/');
+  await openFeature(page, 'Discuss');
+  const view = page.getByRole('main').getByTestId('thread-view');
+
+  await view.locator('header').getByRole('button', { name: 'Lucía' }).hover();
+  await expect(view.getByRole('tooltip')).toContainText('Write @Lucía to ask only them');
+  await view.locator('header').getByRole('button', { name: 'Maya' }).focus();
+  await expect(view.getByRole('tooltip')).toContainText('Maya');
+});
+
 test('every agent is in the left panel; tapping one with no thread starts one with it', async ({ page }) => {
   await installMockBackend(page);
   let created: unknown = null;
