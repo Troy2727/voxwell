@@ -1,6 +1,6 @@
 [project]
 name = "voxwell"
-version = "0.1.0"
+version = "0.1.1"
 description = "Voxwell backend"
 license = "MIT"
 requires-python = ">=3.11,<3.12"  # chatterbox-tts 0.1.6 pins numpy<1.26 (no 3.12 wheels)

@@ -431,7 +431,7 @@ def handle(message) -> dict | None:
         result = {
             "protocolVersion": params.get("protocolVersion", PROTOCOL_VERSION),
             "capabilities": {"tools": {}},
-            "serverInfo": {"name": "voxwell", "version": "0.1.0"},
+            "serverInfo": {"name": "voxwell", "version": "0.1.1"},
         }
     elif method == "ping":
         result = {}
