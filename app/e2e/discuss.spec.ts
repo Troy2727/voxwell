@@ -192,6 +192,42 @@ test.describe('on a phone', () => {
   });
 });
 
+test.describe('on a touch-screen phone', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test("the thread header shows the agents' faces, and tapping one says who it is until you tap again or elsewhere", async ({ page }) => {
+    await installMockBackend(page);
+    await page.route(`${BACKEND}/api/agents/agents`, (r) => r.fulfill({ json: AGENTS }));
+    await page.route(`${BACKEND}/api/agents/threads`, (r) => r.fulfill({ json: [summary(THREAD)] }));
+    await page.route(`${BACKEND}/api/agents/threads/th-1`, (r) => r.fulfill({ json: THREAD }));
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Toggle Sidebar' }).first().click();
+    await openFeature(page, 'Discuss');
+    const view = page.getByRole('main').getByTestId('thread-view');
+    const header = view.locator('header');
+    const label = view.getByRole('tooltip');
+
+    await expect(header.getByRole('button', { name: 'Maya' })).toBeVisible();
+    await expect(header.getByRole('button', { name: 'Lucía' })).toBeVisible();
+    await expect(label).toBeHidden();
+
+    await header.getByRole('button', { name: 'Lucía' }).tap();
+    await expect(label).toBeVisible();
+    await expect(label).toContainText('Write @Lucía to ask only them');
+
+    await header.getByRole('button', { name: 'Maya' }).tap();
+    await expect(label).toContainText('Write @Maya to ask only them');
+
+    await header.getByRole('button', { name: 'Maya' }).tap();
+    await expect(label).toBeHidden();
+
+    await header.getByRole('button', { name: 'Lucía' }).tap();
+    await expect(label).toBeVisible();
+    await view.getByTestId('message').first().tap();
+    await expect(label).toBeHidden();
+  });
+});
+
 test.describe('on a tablet with the menu open', () => {
   test.use({ viewport: { width: 768, height: 860 } });
 
