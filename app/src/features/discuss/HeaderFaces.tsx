@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
 import AgentAvatar from '../agents/AgentAvatar';
 import type { Agent } from '../agents/types';
@@ -7,7 +7,7 @@ import type { Agent } from '../agents/types';
 const STEP = 28;
 
 /**
- * The agents in a thread as overlapping faces. Hovering or focusing one lifts it, and a single
+ * The agents in a thread as overlapping faces. Hovering, focusing or tapping one lifts it, and a single
  * label below, lined up with the face, slides from face to face with its name and how to ask just that agent.
  */
 export default function HeaderFaces({ agents, photoOf }: { agents: Agent[]; photoOf: (id: string) => string | undefined }) {
@@ -19,20 +19,46 @@ export default function HeaderFaces({ agents, photoOf }: { agents: Agent[]; phot
     setLast(i);
   };
   const shown = agents[last];
+  const root = useRef<HTMLDivElement>(null);
+  // What pressed the face: a finger or pen toggles its label on the click that follows.
+  const pressedBy = useRef<string | null>(null);
+
+  // A tap anywhere else puts the label away (iOS does not focus buttons, so blur alone is not enough).
+  useEffect(() => {
+    if (active === null) return;
+    const away = (e: PointerEvent) => {
+      if (!root.current?.contains(e.target as Node)) setActive(null);
+    };
+    document.addEventListener('pointerdown', away);
+    return () => document.removeEventListener('pointerdown', away);
+  }, [active]);
 
   return (
-    <div className="relative flex shrink-0" onMouseLeave={() => setActive(null)}>
+    <div
+      ref={root}
+      className="relative flex shrink-0"
+      onPointerLeave={(e) => e.pointerType === 'mouse' && setActive(null)}
+    >
       {agents.map((a, i) => (
         <button
           key={a.id}
           type="button"
           aria-label={a.name}
           aria-describedby={active === i ? 'header-face-label' : undefined}
-          onMouseEnter={() => point(i)}
-          onFocus={() => point(i)}
+          onPointerEnter={(e) => e.pointerType === 'mouse' && point(i)}
+          onPointerDown={(e) => (pressedBy.current = e.pointerType)}
+          onClick={() => {
+            if (pressedBy.current === 'touch' || pressedBy.current === 'pen') {
+              if (active === i) setActive(null);
+              else point(i);
+            }
+            pressedBy.current = null;
+          }}
+          // A tap focuses too, but its click does the toggling.
+          onFocus={() => pressedBy.current !== 'touch' && pressedBy.current !== 'pen' && point(i)}
           onBlur={() => setActive(null)}
           className={cn(
-            'focus-visible:ring-ring relative rounded-full transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] focus-visible:outline-none focus-visible:ring-2 motion-reduce:transition-none',
+            'focus-visible:ring-ring relative touch-manipulation rounded-full transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] focus-visible:outline-none focus-visible:ring-2 motion-reduce:transition-none',
             i > 0 && '-ml-3',
             active === i && 'z-10 -translate-y-1/4 motion-reduce:translate-y-0',
           )}

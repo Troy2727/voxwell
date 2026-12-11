@@ -179,9 +179,7 @@ export default function ThreadView({ threadId, agents, photoOf, onBack, onChange
         <Button variant="ghost" size="icon" aria-label="Back to threads" onClick={onBack} className="-ml-1 @2xl:hidden">
           <ArrowLeft />
         </Button>
-        <span className="hidden shrink-0 sm:flex">
-          <HeaderFaces agents={members.slice(0, 4)} photoOf={photoOf} />
-        </span>
+        <HeaderFaces agents={members.slice(0, 4)} photoOf={photoOf} />
         <div className="min-w-0 flex-1">
           <h2 className="font-heading truncate text-lg leading-tight font-semibold">{thread?.title ?? ' '}</h2>
           <p data-testid="thread-people" className="text-muted-foreground truncate text-xs">
