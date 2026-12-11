@@ -1,7 +1,7 @@
 {
   "name": "voxwell",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.1.1",
   "license": "MIT",
   "description": "A voice studio that runs on your computer",
   "author": "Voxwell contributors",
