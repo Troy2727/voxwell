@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { User } from '@supabase/supabase-js';
-import { House, LogOut, Moon, Sun } from 'lucide-react';
+import { House, LogOut } from 'lucide-react';
 import { api } from './api';
 import { AuthPage } from './auth/AuthPage';
 import { FEATURES } from './features';
@@ -30,21 +30,11 @@ import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { supabase, useSession } from '@/lib/auth';
 import { useSingleAudio } from '@/lib/now-playing';
-import { useTheme } from '@/lib/theme';
+import { ThemeSwitch } from '@/components/theme-switch';
 import { cn } from '@/lib/utils';
 
 const GROUPS = [...new Set(FEATURES.map((f) => f.group))];
 const HOME = 'home';
-
-function ThemeToggle() {
-  const { theme, setTheme } = useTheme();
-  const dark = theme === 'dark';
-  return (
-    <Button variant="ghost" size="icon" className="size-8" aria-label={dark ? 'Light mode' : 'Dark mode'} onClick={() => setTheme(dark ? 'light' : 'dark')}>
-      {dark ? <Sun /> : <Moon />}
-    </Button>
-  );
-}
 
 function Account({ user }: { user: User }) {
   const email = user.email ?? '';
@@ -191,7 +181,7 @@ function Shell({ user }: { user?: User }) {
             <span className="text-muted-foreground flex-1 text-xs group-data-[collapsible=icon]:hidden">
               {online === null ? 'Connecting…' : online ? 'Backend online' : 'Backend offline'}
             </span>
-            <ThemeToggle />
+            <ThemeSwitch />
           </div>
         </SidebarFooter>
       </Sidebar>
